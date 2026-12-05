@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mohamed Wael - DSAI 203</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F4D3A'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%231B998B'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
+
+  <!-- amCharts 5 Core, Chart Modules, Geodata, Theme, and Exporting Plugin -->
+  <script src="https://cdn.amcharts.com/lib/5/index.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/xy.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/hierarchy.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/flow.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/map.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/geodata/worldLow.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/themes/Animated.js"></script>
+  <script src="https://cdn.amcharts.com/lib/5/plugins/exporting.js"></script>
+</head>
+
+<body>
+  <!-- Header: Title | Last Refresh | Export Report (PDF) -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <h1>Food Waste Dashboard</h1>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary" id="export-pdf-btn">Export Report (PDF)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-container">
+    <!-- Filter Bar -->
+    <section class="filter-bar card" aria-label="Dashboard Filters">
+      <div class="filter-grid">
+        <div class="filter-field">
+          <label for="filter-start-date">Date From</label>
+          <input type="date" id="filter-start-date" value="2026-09-01" min="2026-09-01" max="2026-11-30">
+        </div>
+
+        <div class="filter-field">
+          <label for="filter-end-date">Date To</label>
+          <input type="date" id="filter-end-date" value="2026-11-30" min="2026-09-01" max="2026-11-30">
+        </div>
+
+        <div class="filter-field">
+          <label for="filter-branch">Branch</label>
+          <select id="filter-branch">
+            <option value="">All Branches</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="filter-category">Category</label>
+          <select id="filter-category">
+            <option value="">All Categories</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <span class="field-label">Metric</span>
+          <div class="radio-group" role="radiogroup" aria-label="Waste Metric">
+            <label class="radio-pill">
+              <input type="radio" name="metric" value="quantity" checked>
+              <span>Quantity (kg)</span>
+            </label>
+            <label class="radio-pill">
+              <input type="radio" name="metric" value="cost">
+              <span>Cost (USD)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="filter-field">
+          <label for="filter-window">Expiry Window</label>
+          <select id="filter-window">
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="7" selected>7 days</option>
+            <option value="14">14 days</option>
+          </select>
+        </div>
+
+        <div class="filter-field filter-reset-wrap">
+          <button type="button" class="btn btn-secondary" id="reset-filters-btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div class="active-filters" id="active-filters-summary">Active filters: Loading...</div>
+        <div class="loading-indicator" id="loading-indicator" hidden>Updating views...</div>
+      </div>
+      <div class="error-banner" id="api-error-banner" role="alert" hidden></div>
+    </section>
+
+    <!-- KPI Cards x5 -->
+    <section class="kpi-grid" aria-label="Key Performance Indicators">
+      <article class="kpi-card card kpi-waste">
+        <span class="kpi-label">Total Food Waste</span>
+        <strong class="kpi-value" id="kpi-waste-kg">—</strong>
+        <span class="kpi-note">Selected date range</span>
+      </article>
+
+      <article class="kpi-card card kpi-cost">
+        <span class="kpi-label">Waste Cost</span>
+        <strong class="kpi-value" id="kpi-waste-cost">—</strong>
+        <span class="kpi-note">Valued at batch unit cost</span>
+      </article>
+
+      <article class="kpi-card card kpi-rate">
+        <span class="kpi-label">Waste Rate</span>
+        <strong class="kpi-value" id="kpi-waste-rate">—</strong>
+        <span class="kpi-note">Wasted / (Sold + Donated + Wasted)</span>
+      </article>
+
+      <article class="kpi-card card kpi-donated">
+        <span class="kpi-label">Donated Food</span>
+        <strong class="kpi-value" id="kpi-donated-kg">—</strong>
+        <span class="kpi-note">Completed charity donations</span>
+      </article>
+
+      <article class="kpi-card card kpi-near">
+        <span class="kpi-label">Near-Expiry Stock</span>
+        <strong class="kpi-value" id="kpi-near-expiry-kg">—</strong>
+        <span class="kpi-note" id="kpi-near-expiry-note">as of 30 Nov 2026 (&le; 7d)</span>
+      </article>
+    </section>
+
+    <!-- Row 1: Waste Over Time (full width) -->
+    <section class="chart-row single-col">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Waste Over Time</h2>
+            <p class="card-subtitle">Tracks daily or weekly waste trend to see whether losses are rising or falling</p>
+          </div>
+          <div class="chart-controls">
+            <div class="radio-group" role="radiogroup" aria-label="Trend Granularity">
+              <label class="radio-pill">
+                <input type="radio" name="granularity" value="day" checked>
+                <span>Day</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="granularity" value="week">
+                <span>Week</span>
+              </label>
+            </div>
+            <label class="checkbox-pill">
+              <input type="checkbox" id="toggle-moving-avg" checked>
+              <span id="moving-avg-label">Show moving average (7 days)</span>
+            </label>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-trend"></div>
+          <div class="empty-overlay" id="empty-trend" hidden>No data for these filters</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 2: Sankey (2/3) | Map (1/3) -->
+    <section class="chart-row two-one-col">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Where Does the Food Go?</h2>
+            <p class="card-subtitle">Mass-balanced food flow in kg (Opening + Received = Sold + Donated + Wasted +
+              Stock)</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-sankey"></div>
+          <div class="empty-overlay" id="empty-sankey" hidden>No data for these filters</div>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Branch Waste Hotspots</h2>
+            <p class="card-subtitle">Click a branch marker to filter; teal &lt;5%, amber 5–10%, coral &gt;10% waste rate
+            </p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-map"></div>
+          <div class="empty-overlay" id="empty-map" hidden>No data for these filters</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 3: Calendar Heatmap (1/2) | Treemap (1/2) -->
+    <section class="chart-row two-col">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Daily Waste Pattern</h2>
+            <p class="card-subtitle">Waste intensity by week and weekday to identify recurring operational spikes</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-calendar"></div>
+          <div class="empty-overlay" id="empty-calendar" hidden>No data for these filters</div>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Waste by Category and Product</h2>
+            <p class="card-subtitle">Click any category tile to drill down into individual products</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-treemap"></div>
+          <div class="empty-overlay" id="empty-treemap" hidden>No data for these filters</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 4: Expiry Risk Bubble Chart (full width) -->
+    <section class="chart-row single-col">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Expiry Risk: Stock vs. Sales Speed</h2>
+            <p class="card-subtitle">Active batches (0–30 days to expiry) as of 30 Nov 2026; follows branch and category
+              filters</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-box" id="chart-bubble"></div>
+          <div class="empty-overlay" id="empty-bubble" hidden>No data for these filters</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Batches to Review Table + Export CSV -->
+    <section class="card table-card" aria-label="Batches to Review">
+      <div class="card-header">
+        <div>
+          <h2>Batches to Review</h2>
+          <p class="card-subtitle" id="table-subtitle">Batches expiring within 7 days as of 30 Nov 2026, sorted by risk
+            priority</p>
+        </div>
+        <div class="chart-controls">
+          <span class="row-count-badge" id="table-row-count">0 batches</span>
+          <button type="button" class="btn btn-secondary" id="export-csv-btn">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="review-table" id="review-table">
+          <thead>
+            <tr>
+              <th>Risk</th>
+              <th>Branch</th>
+              <th>Product</th>
+              <th>Batch ID</th>
+              <th class="num">On Hand (kg)</th>
+              <th>Expiry Date</th>
+              <th class="num">Days Left</th>
+              <th class="num">Avg Daily Sales</th>
+              <th>Suggested Action</th>
+            </tr>
+          </thead>
+          <tbody id="review-table-body">
+            <tr>
+              <td colspan="9" class="table-empty">Loading batches...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-disclaimer">Prompts for staff review, not food-safety approval.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      <strong>FreshRoute Retail Group</strong> — Food Waste Intelligence (DSAI 203).
+      All operational, sales, donation, and waste data displayed on this dashboard is <strong>simulated</strong> for
+      academic analysis.
+    </p>
+  </footer>
+
+  <!-- Chart modules and dashboard orchestration -->
+  <script src="{{ url_for('static', filename='js/charts/trend.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/charts/sankey.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/charts/map.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/charts/calendar.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/charts/treemap.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/charts/bubble.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/export.js') }}?v=3"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=3"></script>
+</body>
+
+</html>

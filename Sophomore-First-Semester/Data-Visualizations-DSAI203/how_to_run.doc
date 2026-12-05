@@ -1,0 +1,36 @@
+How to Run Locally
+
+1. Prerequisites
+   - Python 3.10 or higher (tested on Python 3.13)
+   - Internet connection when opening the dashboard in a browser (amCharts 5 is loaded from cdn.amcharts.com)
+
+2. Create and activate a virtual environment
+   Windows (PowerShell):
+       python -m venv .venv
+       .\.venv\Scripts\Activate.ps1
+
+3. Install Python dependencies
+       pip install -r requirements.txt
+
+4. Build and seed the SQLite database
+       python seed.py
+
+5. Run data integrity checks
+       python check_data.py
+
+6. Start the Flask web server
+       python app.py
+
+7. Open the dashboard
+   Visit http://127.0.0.1:5000 in a modern web browser (Chrome, Edge, Firefox).
+
+8. Key Files
+   - app.py            Flask web server and JSON/CSV API endpoints
+   - db.py             SQLite connection, query validation, and analytics queries
+   - schema.sql        SQLite database schema with CHECK constraints and indexes
+   - seed.py           Deterministic data generator (seed 42)
+   - check_data.py     Automated SQL data integrity test suite
+   - templates/        HTML page template (index.html)
+   - static/css/       Dashboard stylesheet (style.css)
+   - static/js/        Filter orchestration (main.js), export.js, and charts/*.js
+   - data/foodwaste.db Seeded SQLite database
