@@ -40,7 +40,7 @@ TEAM_MEMBERS = [
     {"name": "Saeed Mohamed", "id": "202400436"},
 ]
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder="pages")
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 
 csrf = CSRFProtect(app)
