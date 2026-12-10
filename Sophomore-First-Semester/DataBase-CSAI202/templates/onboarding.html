@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Student Onboarding - Opportunity Access Platform{% endblock %}
+
+{% block content %}
+<div class="card stack" style="max-width:640px;margin:0 auto;">
+  <div class="row-between">
+    <h1 style="margin:0;">Complete your profile</h1>
+    <span class="badge">Step {{ step }} of 3</span>
+  </div>
+  <p class="muted" style="margin:0;">
+    {% if step == 1 %}
+      Tell us your education level, gender, and nationality.
+    {% elif step == 2 %}
+      Enter your {{ 'high school' if data.get('education_level') == 'high_school' else 'undergraduate' }} academic details.
+    {% else %}
+      Select at least one area of interest so we can recommend matching opportunities.
+    {% endif %}
+  </p>
+
+  <form method="post" action="{{ url_for('onboarding', step=step) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="step" value="{{ step }}" />
+
+    {% if step == 1 %}
+      <div class="form-group">
+        <label for="education_level">Education level</label>
+        <select id="education_level" name="education_level" required>
+          <option value="">-- Select level --</option>
+          <option value="high_school" {% if data.get('education_level') == 'high_school' %}selected{% endif %}>High school</option>
+          <option value="undergraduate" {% if data.get('education_level') == 'undergraduate' %}selected{% endif %}>Undergraduate</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="gender">Gender</label>
+          <select id="gender" name="gender" required>
+            <option value="">-- Select gender --</option>
+            {% for g_opt in genders %}
+              <option value="{{ g_opt }}" {% if data.get('gender') == g_opt %}selected{% endif %}>{{ g_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="nationality">Nationality</label>
+          <select id="nationality" name="nationality" required>
+            <option value="">-- Select nationality --</option>
+            {% for n_opt in nationalities %}
+              <option value="{{ n_opt }}" {% if data.get('nationality') == n_opt %}selected{% endif %}>{{ n_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="row-between">
+        <span></span>
+        <button type="submit" class="btn">Next</button>
+      </div>
+
+    {% elif step == 2 %}
+      {% if data.get('education_level') == 'high_school' %}
+        <div class="form-row">
+          <div class="form-group">
+            <label for="grade_level">Grade (10 - 12)</label>
+            <select id="grade_level" name="grade_level" required>
+              <option value="">-- Select grade --</option>
+              {% for gr in [10, 11, 12] %}
+                <option value="{{ gr }}" {% if data.get('grade_level')|string == gr|string %}selected{% endif %}>Grade {{ gr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="track_id">Track</label>
+            <select id="track_id" name="track_id" required>
+              <option value="">-- Select track --</option>
+              {% for t in tracks %}
+                <option value="{{ t['track_id'] }}" {% if data.get('track_id')|string == t['track_id']|string %}selected{% endif %}>{{ t['name'] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="score_percent">Score % (0 - 100)</label>
+            <input id="score_percent" name="score_percent" type="number" step="0.01" min="0" max="100" value="{{ data.get('score_percent', '') }}" required />
+          </div>
+        </div>
+      {% else %}
+        <div class="form-row">
+          <div class="form-group">
+            <label for="major_id">Major</label>
+            <select id="major_id" name="major_id" required>
+              <option value="">-- Select major --</option>
+              {% for m in majors %}
+                <option value="{{ m['major_id'] }}" {% if data.get('major_id')|string == m['major_id']|string %}selected{% endif %}>{{ m['name'] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="year_of_study">Year of study (1 - 5)</label>
+            <select id="year_of_study" name="year_of_study" required>
+              <option value="">-- Select year --</option>
+              {% for yr in [1, 2, 3, 4, 5] %}
+                <option value="{{ yr }}" {% if data.get('year_of_study')|string == yr|string %}selected{% endif %}>Year {{ yr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="gpa">GPA (0 - 4)</label>
+            <input id="gpa" name="gpa" type="number" step="0.01" min="0" max="4" value="{{ data.get('gpa', '') }}" required />
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="row-between">
+        <a href="{{ url_for('onboarding', step=1) }}" class="btn btn-secondary">Back</a>
+        <button type="submit" class="btn">Next</button>
+      </div>
+
+    {% else %}
+      <div class="form-group">
+        <label>Select at least one interest</label>
+        <div class="checkbox-grid">
+          {% for item in interests %}
+            <label class="checkbox-item">
+              <input type="checkbox" name="interest_ids" value="{{ item['interest_id'] }}"
+                {% if item['interest_id']|string in (data.get('interest_ids') or []) %}checked{% endif %} />
+              <span>{{ item['name'] }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="row-between">
+        <a href="{{ url_for('onboarding', step=2) }}" class="btn btn-secondary">Back</a>
+        <button type="submit" class="btn">Finish onboarding</button>
+      </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
