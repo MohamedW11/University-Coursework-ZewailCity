@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Sign up - Opportunity Access Platform{% endblock %}
+{% block main_class %}auth-container{% endblock %}
+
+{% block content %}
+<div class="card stack">
+  <div>
+    <h1 style="margin:0 0 0.25rem;">Sign up</h1>
+    <p class="muted" style="margin:0;">Join as a student or an opportunity provider.</p>
+  </div>
+
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="form-group">
+      <label for="role">Account type</label>
+      <select id="role" name="role" required>
+        <option value="student" {% if role == 'student' %}selected{% endif %}>Student</option>
+        <option value="provider" {% if role == 'provider' %}selected{% endif %}>Provider</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" maxlength="50" value="{{ username or '' }}" required />
+    </div>
+
+    <div class="form-group">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" maxlength="100" value="{{ email or '' }}" required />
+    </div>
+
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required />
+    </div>
+
+    <div class="form-group" id="org-name-group">
+      <label for="org_name">Organization name (Providers)</label>
+      <input id="org_name" name="org_name" type="text" maxlength="100" value="{{ org_name or '' }}" />
+    </div>
+
+    <button type="submit" class="btn">Create account</button>
+  </form>
+
+  <p class="muted" style="margin:0;">
+    Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+  </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const roleSelect = document.getElementById("role");
+    const orgGroup = document.getElementById("org-name-group");
+    const orgInput = document.getElementById("org_name");
+    function toggleOrg() {
+      const isProvider = roleSelect.value === "provider";
+      orgGroup.style.display = isProvider ? "flex" : "none";
+      orgInput.required = isProvider;
+    }
+    roleSelect.addEventListener("change", toggleOrg);
+    toggleOrg();
+  })();
+</script>
+{% endblock %}
