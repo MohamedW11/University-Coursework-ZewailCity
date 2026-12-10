@@ -1,4 +1,3 @@
-import os
 from datetime import date, timedelta
 from werkzeug.security import generate_password_hash
 import db
@@ -81,132 +80,107 @@ TABLES = [
 ]
 
 
-def _create_user(conn, username, email, password, is_active=1):
-    cur = conn.execute(
+def _seed_lookup(conn, table, id_col, names):
+    """Insert lookup rows and return a {name: id} dictionary."""
+    ids = {}
+    for name in names:
+        row = db.execute_returning(
+            conn,
+            f"INSERT INTO {table} (name) VALUES (%s) RETURNING {id_col}",
+            (name,),
+        )
+        ids[name] = row[id_col]
+    return ids
+
+
+def _create_user(conn, username, email, password, is_active=True):
+    row = db.execute_returning(
+        conn,
         """
         INSERT INTO APP_USER (username, email, password_hash, is_active)
-        VALUES (?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s)
+        RETURNING user_id
         """,
         (username, email, generate_password_hash(password), is_active),
     )
-    return cur.lastrowid
+    return row["user_id"]
 
 
-def seed_database(db_path=None):
-    path = db_path or db.get_db_path()
-    if os.path.exists(path):
-        os.remove(path)
-
-    db.init_db(path)
-    conn = db.connect_db(path)
+def seed_database(dsn=None):
+    db.init_db(dsn)
+    conn = db.connect_db(dsn)
 
     try:
-        for name in INTERESTS:
-            conn.execute("INSERT INTO INTEREST (name) VALUES (?)", (name,))
-        for name in CATEGORIES:
-            conn.execute("INSERT INTO CATEGORY (name) VALUES (?)", (name,))
-        for name in TRACKS:
-            conn.execute("INSERT INTO TRACK (name) VALUES (?)", (name,))
-        for name in MAJORS:
-            conn.execute("INSERT INTO MAJOR (name) VALUES (?)", (name,))
+        interest_ids = _seed_lookup(conn, "INTEREST", "interest_id", INTERESTS)
+        category_ids = _seed_lookup(conn, "CATEGORY", "category_id", CATEGORIES)
+        track_ids = _seed_lookup(conn, "TRACK", "track_id", TRACKS)
+        major_ids = _seed_lookup(conn, "MAJOR", "major_id", MAJORS)
 
-        interest_ids = {
-            r["name"]: r["interest_id"]
-            for r in conn.execute("SELECT interest_id, name FROM INTEREST").fetchall()
-        }
-        category_ids = {
-            r["name"]: r["category_id"]
-            for r in conn.execute("SELECT category_id, name FROM CATEGORY").fetchall()
-        }
-        track_ids = {
-            r["name"]: r["track_id"]
-            for r in conn.execute("SELECT track_id, name FROM TRACK").fetchall()
-        }
-        major_ids = {
-            r["name"]: r["major_id"]
-            for r in conn.execute("SELECT major_id, name FROM MAJOR").fetchall()
-        }
-
-        now_str = db.local_now()
+        now_dt = db.local_now()
         today = date.today()
 
         # 1 super admin
         admin_id = _create_user(conn, "admin", "admin@example.com", "Admin123!")
-        conn.execute(
-            "INSERT INTO ADMIN (user_id, created_by) VALUES (?, NULL)",
-            (admin_id,),
-        )
+        db.execute(conn, "INSERT INTO ADMIN (user_id, created_by) VALUES (%s, NULL)", (admin_id,))
 
         # 2 approved providers
         prov1_id = _create_user(conn, "provider1", "provider1@example.com", "Provider123!")
-        conn.execute(
-            """
-            INSERT INTO PROVIDER (user_id, org_name, approval_status, decided_at, reviewed_by)
-            VALUES (?, ?, 'approved', ?, ?)
-            """,
-            (prov1_id, "TechFuture Foundation", now_str, admin_id),
+        db.execute(
+            conn,
+            "INSERT INTO PROVIDER (user_id, org_name, approval_status, decided_at, reviewed_by) VALUES (%s, %s, 'approved', %s, %s)",
+            (prov1_id, "TechFuture Foundation", now_dt, admin_id),
         )
 
         prov2_id = _create_user(conn, "provider2", "provider2@example.com", "Provider123!")
-        conn.execute(
-            """
-            INSERT INTO PROVIDER (user_id, org_name, approval_status, decided_at, reviewed_by)
-            VALUES (?, ?, 'approved', ?, ?)
-            """,
-            (prov2_id, "Global Scholars Initiative", now_str, admin_id),
+        db.execute(
+            conn,
+            "INSERT INTO PROVIDER (user_id, org_name, approval_status, decided_at, reviewed_by) VALUES (%s, %s, 'approved', %s, %s)",
+            (prov2_id, "Global Scholars Initiative", now_dt, admin_id),
         )
 
         # 1 pending provider
         pend_id = _create_user(conn, "pending_provider", "pending@example.com", "Provider123!")
-        conn.execute(
-            """
-            INSERT INTO PROVIDER (user_id, org_name, approval_status)
-            VALUES (?, ?, 'pending')
-            """,
+        db.execute(
+            conn,
+            "INSERT INTO PROVIDER (user_id, org_name, approval_status) VALUES (%s, %s, 'pending')",
             (pend_id, "Horizon Youth Org"),
         )
 
         # 1 high school student
         hs_id = _create_user(conn, "hs_student", "hs@example.com", "Student123!")
-        conn.execute(
-            """
-            INSERT INTO STUDENT (user_id, gender, nationality, country, city, education_level)
-            VALUES (?, 'Male', 'Egyptian', NULL, NULL, 'high_school')
-            """,
+        db.execute(
+            conn,
+            "INSERT INTO STUDENT (user_id, gender, nationality, country, city, education_level) VALUES (%s, 'Male', 'Egyptian', NULL, NULL, 'high_school')",
             (hs_id,),
         )
-        conn.execute(
-            """
-            INSERT INTO HS_STUDENT (user_id, grade_level, school, score_percent, graduation_year, track_id)
-            VALUES (?, 11, NULL, 94.50, NULL, ?)
-            """,
+        db.execute(
+            conn,
+            "INSERT INTO HS_STUDENT (user_id, grade_level, school, score_percent, graduation_year, track_id) VALUES (%s, 11, NULL, 94.50, NULL, %s)",
             (hs_id, track_ids["STEM"]),
         )
         for iname in ("Computer Science", "Engineering", "Mathematics", "Physics"):
-            conn.execute(
-                "INSERT INTO STUDENT_INTEREST (student_id, interest_id) VALUES (?, ?)",
+            db.execute(
+                conn,
+                "INSERT INTO STUDENT_INTEREST (student_id, interest_id) VALUES (%s, %s)",
                 (hs_id, interest_ids[iname]),
             )
 
         # 1 undergraduate student
         ug_id = _create_user(conn, "ug_student", "ug@example.com", "Student123!")
-        conn.execute(
-            """
-            INSERT INTO STUDENT (user_id, gender, nationality, country, city, education_level)
-            VALUES (?, 'Female', 'Egyptian', NULL, NULL, 'undergraduate')
-            """,
+        db.execute(
+            conn,
+            "INSERT INTO STUDENT (user_id, gender, nationality, country, city, education_level) VALUES (%s, 'Female', 'Egyptian', NULL, NULL, 'undergraduate')",
             (ug_id,),
         )
-        conn.execute(
-            """
-            INSERT INTO UG_STUDENT (user_id, university, gpa, year_of_study, major_id)
-            VALUES (?, NULL, 3.65, 2, ?)
-            """,
+        db.execute(
+            conn,
+            "INSERT INTO UG_STUDENT (user_id, university, gpa, year_of_study, major_id) VALUES (%s, NULL, 3.65, 2, %s)",
             (ug_id, major_ids["Computer Science"]),
         )
         for iname in ("Computer Science", "Business", "Economics", "Environmental"):
-            conn.execute(
-                "INSERT INTO STUDENT_INTEREST (student_id, interest_id) VALUES (?, ?)",
+            db.execute(
+                conn,
+                "INSERT INTO STUDENT_INTEREST (student_id, interest_id) VALUES (%s, %s)",
                 (ug_id, interest_ids[iname]),
             )
 
@@ -504,19 +478,21 @@ def seed_database(db_path=None):
         ]
 
         for opp in opportunities:
-            deadline_str = (today + timedelta(days=opp["days"])).isoformat()
-            cur = conn.execute(
+            deadline_val = today + timedelta(days=opp["days"])
+            row = db.execute_returning(
+                conn,
                 """
                 INSERT INTO OPPORTUNITY (
                     title, description, deadline, application_url, status,
                     gender_requirement, nationality_requirement, posted_by, category_id
                 )
-                VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, 'active', %s, %s, %s, %s)
+                RETURNING opportunity_id
                 """,
                 (
                     opp["title"],
                     opp["description"],
-                    deadline_str,
+                    deadline_val,
                     opp["url"],
                     opp["gender"],
                     opp["nationality"],
@@ -524,60 +500,56 @@ def seed_database(db_path=None):
                     category_ids[opp["category"]],
                 ),
             )
-            opp_id = cur.lastrowid
+            opp_id = row["opportunity_id"]
 
             for iname in opp["interests"]:
-                conn.execute(
-                    "INSERT INTO OPPORTUNITY_INTEREST (opportunity_id, interest_id) VALUES (?, ?)",
+                db.execute(
+                    conn,
+                    "INSERT INTO OPPORTUNITY_INTEREST (opportunity_id, interest_id) VALUES (%s, %s)",
                     (opp_id, interest_ids[iname]),
                 )
 
             if opp["hs"] is not None:
                 hs_cfg = opp["hs"]
-                conn.execute(
-                    """
-                    INSERT INTO HS_OPPORTUNITY (opportunity_id, min_grade_level, max_grade_level, min_score_percent)
-                    VALUES (?, ?, ?, ?)
-                    """,
+                db.execute(
+                    conn,
+                    "INSERT INTO HS_OPPORTUNITY (opportunity_id, min_grade_level, max_grade_level, min_score_percent) VALUES (%s, %s, %s, %s)",
                     (opp_id, hs_cfg["min_g"], hs_cfg["max_g"], hs_cfg["min_s"]),
                 )
                 for tname in hs_cfg["tracks"]:
-                    conn.execute(
-                        "INSERT INTO HS_OPPORTUNITY_TRACK (opportunity_id, track_id) VALUES (?, ?)",
+                    db.execute(
+                        conn,
+                        "INSERT INTO HS_OPPORTUNITY_TRACK (opportunity_id, track_id) VALUES (%s, %s)",
                         (opp_id, track_ids[tname]),
                     )
 
             if opp["ug"] is not None:
                 ug_cfg = opp["ug"]
-                conn.execute(
-                    """
-                    INSERT INTO UG_OPPORTUNITY (opportunity_id, min_year, max_year, min_gpa)
-                    VALUES (?, ?, ?, ?)
-                    """,
+                db.execute(
+                    conn,
+                    "INSERT INTO UG_OPPORTUNITY (opportunity_id, min_year, max_year, min_gpa) VALUES (%s, %s, %s, %s)",
                     (opp_id, ug_cfg["min_y"], ug_cfg["max_y"], ug_cfg["min_gpa"]),
                 )
                 for mname in ug_cfg["majors"]:
-                    conn.execute(
-                        "INSERT INTO UG_OPPORTUNITY_MAJOR (opportunity_id, major_id) VALUES (?, ?)",
+                    db.execute(
+                        conn,
+                        "INSERT INTO UG_OPPORTUNITY_MAJOR (opportunity_id, major_id) VALUES (%s, %s)",
                         (opp_id, major_ids[mname]),
                     )
 
             if opp.get("save_for_demo"):
-                conn.execute(
-                    "INSERT INTO SAVED_OPPORTUNITY (student_id, opportunity_id) VALUES (?, ?)",
-                    (hs_id, opp_id),
-                )
-                conn.execute(
-                    "INSERT INTO SAVED_OPPORTUNITY (student_id, opportunity_id) VALUES (?, ?)",
-                    (ug_id, opp_id),
-                )
+                db.execute(conn, "INSERT INTO SAVED_OPPORTUNITY (student_id, opportunity_id) VALUES (%s, %s)", (hs_id, opp_id))
+                db.execute(conn, "INSERT INTO SAVED_OPPORTUNITY (student_id, opportunity_id) VALUES (%s, %s)", (ug_id, opp_id))
 
         conn.commit()
 
-        print("Database seeded successfully. Table row counts:")
+        print("PostgreSQL database seeded successfully. Table row counts:")
         for table in TABLES:
-            count = conn.execute(f"SELECT COUNT(*) AS cnt FROM {table}").fetchone()["cnt"]
+            count = db.fetch_one(conn, f"SELECT COUNT(*) AS cnt FROM {table}")["cnt"]
             print(f"  {table}: {count}")
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 

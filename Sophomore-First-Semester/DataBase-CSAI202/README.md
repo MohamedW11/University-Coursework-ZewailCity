@@ -1,6 +1,6 @@
 # Opportunity Access Platform
 
-CSAI 202 database project built with Python, Flask, Jinja templates, and SQLite using raw parameterized SQL (no ORM).
+CSAI 202 database project built with Python, Flask, Jinja templates, and PostgreSQL using raw parameterized SQL (no ORM).
 
 ## Setup & Run
 
@@ -8,15 +8,20 @@ CSAI 202 database project built with Python, Flask, Jinja templates, and SQLite 
    ```bash
    pip install -r requirements.txt
    ```
-2. Create and seed the SQLite database (`app.db`):
+2. Ensure PostgreSQL is running and create a database (for example, `opportunity_access`).
+3. Configure the connection string in `.env` (or export `DATABASE_URL`):
+   ```env
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/opportunity_access
+   ```
+4. Initialize the schema and seed the database:
    ```bash
    python seed.py
    ```
-3. Start the Flask development server:
+5. Start the Flask development server:
    ```bash
    python app.py
    ```
-4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
+6. Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 
 ## Demo Accounts
 
