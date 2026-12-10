@@ -1,0 +1,168 @@
+<form method="post" action="{{ form_action }}" class="stack" id="add-opp-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  {% if form_type_field %}
+    <input type="hidden" name="form_type" value="add_opportunity" />
+  {% endif %}
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="opp_title">Title *</label>
+      <input id="opp_title" name="title" type="text" maxlength="150" value="{{ opp_form.get('title', '') }}" required />
+    </div>
+    <div class="form-group">
+      <label for="opp_category">Category *</label>
+      <select id="opp_category" name="category_id" required>
+        <option value="">-- Select category --</option>
+        {% for c in categories %}
+          <option value="{{ c['category_id'] }}" {% if opp_form.get('category_id')|string == c['category_id']|string %}selected{% endif %}>{{ c['name'] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="opp_description">Description *</label>
+    <textarea id="opp_description" name="description" required>{{ opp_form.get('description', '') }}</textarea>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="opp_deadline">Deadline * (today or later)</label>
+      <input id="opp_deadline" name="deadline" type="date" min="{{ today_str }}" value="{{ opp_form.get('deadline', '') }}" required />
+    </div>
+    <div class="form-group">
+      <label for="opp_url">Application link * (http/https)</label>
+      <input id="opp_url" name="application_url" type="url" maxlength="500" placeholder="https://example.com/apply" value="{{ opp_form.get('application_url', '') }}" required />
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="opp_gender">Gender requirement (optional)</label>
+      <select id="opp_gender" name="gender_requirement">
+        <option value="">No restriction</option>
+        {% for g_opt in genders %}
+          <option value="{{ g_opt }}" {% if opp_form.get('gender_requirement') == g_opt %}selected{% endif %}>{{ g_opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="opp_nationality">Nationality requirement (optional)</label>
+      <select id="opp_nationality" name="nationality_requirement">
+        <option value="">No restriction</option>
+        {% for n_opt in opp_nationalities %}
+          <option value="{{ n_opt }}" {% if opp_form.get('nationality_requirement') == n_opt %}selected{% endif %}>{{ n_opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Interests * (select at least one)</label>
+    <div class="checkbox-grid">
+      {% for item in interests %}
+        <label class="checkbox-item">
+          <input type="checkbox" name="interest_ids" value="{{ item['interest_id'] }}"
+            {% if item['interest_id']|string in (opp_form.get('interest_ids') or []) %}checked{% endif %} />
+          <span>{{ item['name'] }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Who can apply * (select at least one)</label>
+    <div class="checkbox-grid">
+      <label class="checkbox-item">
+        <input type="checkbox" id="lvl_hs" name="target_levels" value="high_school"
+          {% if 'high_school' in (opp_form.get('target_levels') or []) %}checked{% endif %} />
+        <span>High school</span>
+      </label>
+      <label class="checkbox-item">
+        <input type="checkbox" id="lvl_ug" name="target_levels" value="undergraduate"
+          {% if 'undergraduate' in (opp_form.get('target_levels') or []) %}checked{% endif %} />
+        <span>Undergraduate</span>
+      </label>
+    </div>
+  </div>
+
+  <fieldset id="hs-reqs-box" class="card stack" style="padding:1rem;background:#f8fafc;">
+    <legend style="font-weight:700;padding:0 0.4rem;">High school requirements (leave blank for no restriction)</legend>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="min_grade_level">Min grade (10-12)</label>
+        <input id="min_grade_level" name="min_grade_level" type="number" min="10" max="12" value="{{ opp_form.get('min_grade_level', '') }}" />
+      </div>
+      <div class="form-group">
+        <label for="max_grade_level">Max grade (10-12)</label>
+        <input id="max_grade_level" name="max_grade_level" type="number" min="10" max="12" value="{{ opp_form.get('max_grade_level', '') }}" />
+      </div>
+      <div class="form-group">
+        <label for="min_score_percent">Min score % (0-100)</label>
+        <input id="min_score_percent" name="min_score_percent" type="number" step="0.01" min="0" max="100" value="{{ opp_form.get('min_score_percent', '') }}" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Accepted tracks (leave all unchecked for any track)</label>
+      <div class="checkbox-grid">
+        {% for t in tracks %}
+          <label class="checkbox-item">
+            <input type="checkbox" name="track_ids" value="{{ t['track_id'] }}"
+              {% if t['track_id']|string in (opp_form.get('track_ids') or []) %}checked{% endif %} />
+            <span>{{ t['name'] }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset id="ug-reqs-box" class="card stack" style="padding:1rem;background:#f8fafc;">
+    <legend style="font-weight:700;padding:0 0.4rem;">Undergraduate requirements (leave blank for no restriction)</legend>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="min_year">Min year (1-5)</label>
+        <input id="min_year" name="min_year" type="number" min="1" max="5" value="{{ opp_form.get('min_year', '') }}" />
+      </div>
+      <div class="form-group">
+        <label for="max_year">Max year (1-5)</label>
+        <input id="max_year" name="max_year" type="number" min="1" max="5" value="{{ opp_form.get('max_year', '') }}" />
+      </div>
+      <div class="form-group">
+        <label for="min_gpa">Min GPA (0-4)</label>
+        <input id="min_gpa" name="min_gpa" type="number" step="0.01" min="0" max="4" value="{{ opp_form.get('min_gpa', '') }}" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Accepted majors (leave all unchecked for any major)</label>
+      <div class="checkbox-grid">
+        {% for m in majors %}
+          <label class="checkbox-item">
+            <input type="checkbox" name="major_ids" value="{{ m['major_id'] }}"
+              {% if m['major_id']|string in (opp_form.get('major_ids') or []) %}checked{% endif %} />
+            <span>{{ m['name'] }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+  </fieldset>
+
+  <div>
+    <button type="submit" class="btn">Publish opportunity</button>
+  </div>
+</form>
+
+<script>
+  (function () {
+    const hsCheck = document.getElementById("lvl_hs");
+    const ugCheck = document.getElementById("lvl_ug");
+    const hsBox = document.getElementById("hs-reqs-box");
+    const ugBox = document.getElementById("ug-reqs-box");
+    function syncBoxes() {
+      hsBox.style.display = hsCheck.checked ? "flex" : "none";
+      ugBox.style.display = ugCheck.checked ? "flex" : "none";
+    }
+    hsCheck.addEventListener("change", syncBoxes);
+    ugCheck.addEventListener("change", syncBoxes);
+    syncBoxes();
+  })();
+</script>

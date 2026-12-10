@@ -1,6 +1,8 @@
 import os
 import sqlite3
+from datetime import date
 from functools import wraps
+from urllib.parse import urlparse
 from flask import (
     Flask,
     abort,
@@ -1027,10 +1029,295 @@ def saved_opportunities():
     return render_template("saved.html", saved_opportunities=saved_list)
 
 
-@app.route("/provider")
+def _opportunity_form_context(conn, opp_form=None):
+    return {
+        "categories": conn.execute("SELECT category_id, name FROM CATEGORY ORDER BY name").fetchall(),
+        "interests": conn.execute("SELECT interest_id, name FROM INTEREST ORDER BY name").fetchall(),
+        "tracks": conn.execute("SELECT track_id, name FROM TRACK ORDER BY name").fetchall(),
+        "majors": conn.execute("SELECT major_id, name FROM MAJOR ORDER BY name").fetchall(),
+        "genders": GENDERS,
+        "opp_nationalities": OPPORTUNITY_NATIONALITIES,
+        "today_str": db.local_today(),
+        "opp_form": opp_form if opp_form is not None else {},
+    }
+
+
+def _extract_opp_form(form):
+    return {
+        "title": (form.get("title") or "").strip(),
+        "description": (form.get("description") or "").strip(),
+        "deadline": (form.get("deadline") or "").strip(),
+        "application_url": (form.get("application_url") or "").strip(),
+        "category_id": (form.get("category_id") or "").strip(),
+        "gender_requirement": (form.get("gender_requirement") or "").strip(),
+        "nationality_requirement": (form.get("nationality_requirement") or "").strip(),
+        "interest_ids": form.getlist("interest_ids"),
+        "target_levels": form.getlist("target_levels"),
+        "min_grade_level": (form.get("min_grade_level") or "").strip(),
+        "max_grade_level": (form.get("max_grade_level") or "").strip(),
+        "min_score_percent": (form.get("min_score_percent") or "").strip(),
+        "track_ids": form.getlist("track_ids"),
+        "min_year": (form.get("min_year") or "").strip(),
+        "max_year": (form.get("max_year") or "").strip(),
+        "min_gpa": (form.get("min_gpa") or "").strip(),
+        "major_ids": form.getlist("major_ids"),
+    }
+
+
+def _parse_optional_int(raw, label, lo, hi):
+    if raw == "":
+        return None, None
+    try:
+        val = int(raw)
+    except ValueError:
+        return None, f"{label} must be an integer."
+    if not (lo <= val <= hi):
+        return None, f"{label} must be between {lo} and {hi}."
+    return val, None
+
+
+def _parse_optional_float(raw, label, lo, hi):
+    if raw == "":
+        return None, None
+    try:
+        val = round(float(raw), 2)
+    except ValueError:
+        return None, f"{label} must be a number."
+    if not (lo <= val <= hi):
+        return None, f"{label} must be between {lo} and {hi}."
+    return val, None
+
+
+def _validate_id_list(conn, raw_ids, table, id_col, label):
+    if not raw_ids:
+        return [], None
+    try:
+        ids = list(dict.fromkeys(int(x) for x in raw_ids))
+    except ValueError:
+        return None, f"Invalid {label} selection."
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT {id_col} FROM {table} WHERE {id_col} IN ({placeholders})",
+        ids,
+    ).fetchall()
+    if len(rows) != len(ids):
+        return None, f"One or more selected {label} are invalid."
+    return ids, None
+
+
+def create_opportunity_from_form(conn, posted_by, form):
+    """Validate and insert an opportunity with level/interest/track/major rows."""
+    data = _extract_opp_form(form)
+
+    if not data["title"] or len(data["title"]) > 150:
+        return False, "Title is required (max 150 characters).", data
+    if not data["description"]:
+        return False, "Description is required.", data
+
+    try:
+        deadline_date = date.fromisoformat(data["deadline"])
+    except ValueError:
+        return False, "Please enter a valid deadline date.", data
+    if deadline_date.isoformat() < db.local_today():
+        return False, "Deadline must be today or later.", data
+
+    parsed_url = urlparse(data["application_url"])
+    if (
+        len(data["application_url"]) > 500
+        or parsed_url.scheme not in ("http", "https")
+        or not parsed_url.netloc
+    ):
+        return False, "Application link must be a valid http:// or https:// URL.", data
+
+    try:
+        category_id = int(data["category_id"])
+    except ValueError:
+        return False, "Please select a valid category.", data
+    if conn.execute("SELECT 1 FROM CATEGORY WHERE category_id = ?", (category_id,)).fetchone() is None:
+        return False, "Selected category is invalid.", data
+
+    gender_req = data["gender_requirement"] or None
+    if gender_req is not None and gender_req not in GENDERS:
+        return False, "Selected gender requirement is invalid.", data
+
+    nat_req = data["nationality_requirement"] or None
+    if nat_req is not None and nat_req not in OPPORTUNITY_NATIONALITIES:
+        return False, "Selected nationality requirement is invalid.", data
+
+    interest_ids, err = _validate_id_list(conn, data["interest_ids"], "INTEREST", "interest_id", "interests")
+    if err:
+        return False, err, data
+    if not interest_ids:
+        return False, "Select at least one interest.", data
+
+    levels = [lvl for lvl in data["target_levels"] if lvl in ("high_school", "undergraduate")]
+    if not levels or len(levels) != len(data["target_levels"]):
+        return False, "Select High school, Undergraduate, or both.", data
+
+    hs_vals = None
+    track_ids = []
+    if "high_school" in levels:
+        min_g, err = _parse_optional_int(data["min_grade_level"], "Min grade", 10, 12)
+        if err:
+            return False, err, data
+        max_g, err = _parse_optional_int(data["max_grade_level"], "Max grade", 10, 12)
+        if err:
+            return False, err, data
+        if min_g is not None and max_g is not None and min_g > max_g:
+            return False, "High school min grade cannot exceed max grade.", data
+        min_s, err = _parse_optional_float(data["min_score_percent"], "Min score %", 0, 100)
+        if err:
+            return False, err, data
+        track_ids, err = _validate_id_list(conn, data["track_ids"], "TRACK", "track_id", "tracks")
+        if err:
+            return False, err, data
+        hs_vals = (min_g, max_g, min_s)
+
+    ug_vals = None
+    major_ids = []
+    if "undergraduate" in levels:
+        min_y, err = _parse_optional_int(data["min_year"], "Min year", 1, 5)
+        if err:
+            return False, err, data
+        max_y, err = _parse_optional_int(data["max_year"], "Max year", 1, 5)
+        if err:
+            return False, err, data
+        if min_y is not None and max_y is not None and min_y > max_y:
+            return False, "Undergraduate min year cannot exceed max year.", data
+        min_gpa, err = _parse_optional_float(data["min_gpa"], "Min GPA", 0, 4)
+        if err:
+            return False, err, data
+        major_ids, err = _validate_id_list(conn, data["major_ids"], "MAJOR", "major_id", "majors")
+        if err:
+            return False, err, data
+        ug_vals = (min_y, max_y, min_gpa)
+
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO OPPORTUNITY (
+                title, description, deadline, application_url, status,
+                gender_requirement, nationality_requirement, posted_by, category_id
+            )
+            VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)
+            """,
+            (
+                data["title"],
+                data["description"],
+                deadline_date.isoformat(),
+                data["application_url"],
+                gender_req,
+                nat_req,
+                posted_by,
+                category_id,
+            ),
+        )
+        opp_id = cur.lastrowid
+
+        for iid in interest_ids:
+            conn.execute(
+                "INSERT INTO OPPORTUNITY_INTEREST (opportunity_id, interest_id) VALUES (?, ?)",
+                (opp_id, iid),
+            )
+
+        if hs_vals is not None:
+            conn.execute(
+                """
+                INSERT INTO HS_OPPORTUNITY (opportunity_id, min_grade_level, max_grade_level, min_score_percent)
+                VALUES (?, ?, ?, ?)
+                """,
+                (opp_id, hs_vals[0], hs_vals[1], hs_vals[2]),
+            )
+            for tid in track_ids:
+                conn.execute(
+                    "INSERT INTO HS_OPPORTUNITY_TRACK (opportunity_id, track_id) VALUES (?, ?)",
+                    (opp_id, tid),
+                )
+
+        if ug_vals is not None:
+            conn.execute(
+                """
+                INSERT INTO UG_OPPORTUNITY (opportunity_id, min_year, max_year, min_gpa)
+                VALUES (?, ?, ?, ?)
+                """,
+                (opp_id, ug_vals[0], ug_vals[1], ug_vals[2]),
+            )
+            for mid in major_ids:
+                conn.execute(
+                    "INSERT INTO UG_OPPORTUNITY_MAJOR (opportunity_id, major_id) VALUES (?, ?)",
+                    (opp_id, mid),
+                )
+
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        return False, "Could not publish opportunity due to a database constraint.", data
+
+    return True, None, {}
+
+
+@app.route("/provider", methods=["GET", "POST"])
 @role_required("provider")
 def provider_dashboard():
-    return render_template("placeholder.html", heading="Provider Dashboard", message="Step 6 will implement provider screens.")
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    provider = conn.execute(
+        """
+        SELECT user_id, org_name, approval_status, rejection_reason
+        FROM PROVIDER
+        WHERE user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    if provider is None:
+        abort(403)
+
+    if provider["approval_status"] != "approved":
+        if request.method == "POST":
+            abort(403)
+        return render_template("provider_status.html", provider=provider)
+
+    opp_form = {}
+    if request.method == "POST":
+        ok, error, opp_form = create_opportunity_from_form(conn, user_id, request.form)
+        if ok:
+            flash("Opportunity published.", "success")
+            return redirect(url_for("provider_dashboard"))
+        flash(error, "error")
+
+    today_str = db.local_today()
+    rows = conn.execute(
+        """
+        SELECT
+            o.opportunity_id,
+            o.title,
+            o.deadline,
+            o.status,
+            c.name AS category_name,
+            EXISTS(SELECT 1 FROM HS_OPPORTUNITY hs WHERE hs.opportunity_id = o.opportunity_id) AS has_hs,
+            EXISTS(SELECT 1 FROM UG_OPPORTUNITY ug WHERE ug.opportunity_id = o.opportunity_id) AS has_ug
+        FROM OPPORTUNITY o
+        JOIN CATEGORY c ON c.category_id = o.category_id
+        WHERE o.posted_by = ?
+        ORDER BY o.opportunity_id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+
+    opportunities = []
+    for r in rows:
+        item = dict(r)
+        item["levels_label"] = _format_levels_label(r["has_hs"], r["has_ug"])
+        item["is_expired"] = r["deadline"] < today_str
+        opportunities.append(item)
+
+    ctx = _opportunity_form_context(conn, opp_form)
+    return render_template(
+        "provider.html",
+        provider=provider,
+        opportunities=opportunities,
+        **ctx,
+    )
 
 
 @app.route("/admin")

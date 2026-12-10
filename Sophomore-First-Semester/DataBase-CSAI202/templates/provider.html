@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Provider Dashboard - Opportunity Access Platform{% endblock %}
+
+{% block content %}
+<div class="stack" style="gap:1.5rem;">
+  <div class="row-between">
+    <div>
+      <h1 style="margin:0;">{{ provider['org_name'] }}</h1>
+      <p class="muted" style="margin:0.2rem 0 0;">Manage your posted opportunities and publish new ones.</p>
+    </div>
+    <span class="badge badge-status-approved">Approved Provider</span>
+  </div>
+
+  <section class="card stack">
+    <h2 style="margin:0;">Your opportunities ({{ opportunities|length }})</h2>
+    {% if opportunities %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Deadline</th>
+              <th>Levels</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for opp in opportunities %}
+              <tr>
+                <td><strong>{{ opp['title'] }}</strong></td>
+                <td>{{ opp['category_name'] }}</td>
+                <td>
+                  {{ opp['deadline'] }}
+                  {% if opp['is_expired'] %}
+                    <span class="badge badge-expired">Expired</span>
+                  {% endif %}
+                </td>
+                <td>{{ opp['levels_label'] }}</td>
+                <td><span class="badge badge-status-{{ opp['status'] }}">{{ opp['status'] }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">You have not posted any opportunities yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card stack">
+    <h2 style="margin:0;">Add opportunity</h2>
+    {% set form_action = url_for('provider_dashboard') %}
+    {% set form_type_field = false %}
+    {% include "_add_opportunity_form.html" %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Provider Status - Opportunity Access Platform{% endblock %}
+
+{% block content %}
+<div class="card stack" style="max-width:600px;margin:2rem auto;">
+  <div class="row-between">
+    <h1 style="margin:0;">{{ provider['org_name'] }}</h1>
+    <span class="badge badge-status-{{ provider['approval_status'] }}">{{ provider['approval_status']|capitalize }}</span>
+  </div>
+
+  {% if provider['approval_status'] == 'pending' %}
+    <p style="margin:0;">Waiting for admin approval. You will be able to post opportunities once an administrator approves your organization.</p>
+  {% elif provider['approval_status'] == 'rejected' %}
+    <p style="margin:0;">Your provider application was rejected.</p>
+    <div class="failed-box">
+      <strong>Reason:</strong> {{ provider['rejection_reason'] or 'No reason provided.' }}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
