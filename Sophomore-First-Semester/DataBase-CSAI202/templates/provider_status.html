@@ -1,20 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Provider Status - Opportunity Access Platform{% endblock %}
+{% block title %}Zewail City — Provider Status{% endblock %}
+{% block header %}{% endblock %}
+{% block main_class %}auth-shell{% endblock %}
 
 {% block content %}
-<div class="card stack" style="max-width:600px;margin:2rem auto;">
-  <div class="row-between">
-    <h1 style="margin:0;">{{ provider['org_name'] }}</h1>
-    <span class="badge badge-status-{{ provider['approval_status'] }}">{{ provider['approval_status']|capitalize }}</span>
-  </div>
+<div class="auth-stack">
+  <a href="{{ url_for('index') }}" aria-label="Zewail City Home">
+    <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="auth-logo" />
+  </a>
 
-  {% if provider['approval_status'] == 'pending' %}
-    <p style="margin:0;">Waiting for admin approval. You will be able to post opportunities once an administrator approves your organization.</p>
-  {% elif provider['approval_status'] == 'rejected' %}
-    <p style="margin:0;">Your provider application was rejected.</p>
-    <div class="failed-box">
-      <strong>Reason:</strong> {{ provider['rejection_reason'] or 'No reason provided.' }}
+  <section class="card stack-lg" style="align-items:center;text-align:center;">
+    {% if provider['approval_status'] == 'pending' %}
+      <span class="status-icon-circle pending">
+        <span class="material-symbols-outlined" style="font-size:28px;" aria-hidden="true">hourglass_top</span>
+      </span>
+      <div class="stack" style="gap:0.5rem;align-items:center;">
+        <span class="badge badge-tint">Pending review</span>
+        <h1 class="headline-lg">Waiting for admin approval</h1>
+        <p class="muted" style="margin:0;">
+          Our team is reviewing <strong style="color:var(--on-surface);">{{ provider['org_name'] }}</strong>. You will be able to publish opportunities once approved.
+        </p>
+      </div>
+    {% elif provider['approval_status'] == 'rejected' %}
+      <span class="status-icon-circle rejected">
+        <span class="material-symbols-outlined" style="font-size:28px;" aria-hidden="true">error</span>
+      </span>
+      <div class="stack" style="gap:0.5rem;align-items:center;">
+        <span class="badge badge-expired">Application not approved</span>
+        <h1 class="headline-lg">Provider verification declined</h1>
+      </div>
+      <div class="error-box" style="width:100%;text-align:left;">
+        <strong style="font-size:14px;">Reason</strong>
+        <p style="margin:0;font-size:14px;">{{ provider['rejection_reason'] or 'No reason provided.' }}</p>
+      </div>
+    {% endif %}
+
+    <div class="divider-top" style="width:100%;text-align:center;">
+      <form method="post" action="{{ url_for('logout') }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" style="background:none;border:none;color:var(--primary);font:inherit;font-size:14px;font-weight:600;cursor:pointer;">
+          Sign out
+        </button>
+      </form>
     </div>
-  {% endif %}
+  </section>
 </div>
 {% endblock %}

@@ -1,29 +1,68 @@
 {% extends "base.html" %}
-{% block title %}Log in - Opportunity Access Platform{% endblock %}
-{% block main_class %}auth-container{% endblock %}
+{% block title %}Zewail City — Log In{% endblock %}
+{% block header %}{% endblock %}
+{% block main_class %}auth-shell{% endblock %}
+{% block flashes %}{% endblock %}
 
 {% block content %}
-<div class="card stack">
-  <div>
-    <h1 style="margin:0 0 0.25rem;">Log in</h1>
-    <p class="muted" style="margin:0;">Access opportunities, provider tools, or admin review.</p>
-  </div>
+<div class="auth-stack">
+  <a href="{{ url_for('index') }}" aria-label="Zewail City Home">
+    <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="auth-logo" />
+  </a>
 
-  <form method="post" class="stack">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <div class="form-group">
-      <label for="identifier">Username or Email</label>
-      <input id="identifier" name="identifier" type="text" value="{{ identifier or '' }}" required autofocus />
-    </div>
-    <div class="form-group">
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required />
-    </div>
-    <button type="submit" class="btn">Log in</button>
-  </form>
+  <section class="card stack-lg">
+    <header class="stack" style="gap:0.25rem;">
+      <h1 class="headline-lg">Log in</h1>
+      <p class="muted" style="margin:0;">Sign in to view scholarships, internships, and competitions.</p>
+    </header>
 
-  <p class="muted" style="margin:0;">
-    New here? <a href="{{ url_for('signup') }}">Create an account</a>
-  </p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list" style="margin-bottom:0;">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-group">
+        <label for="identifier">Username or Email</label>
+        <input id="identifier" name="identifier" type="text" autocomplete="username" placeholder="username or email" value="{{ identifier or '' }}" required autofocus />
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+          <button type="button" id="toggle-password" class="password-toggle" aria-label="Show password">
+            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="btn" style="width:100%;margin-top:0.25rem;">Log in</button>
+    </form>
+
+    <footer class="divider-top" style="text-align:center;">
+      <p class="muted" style="margin:0;">
+        Don&rsquo;t have an account?
+        <a href="{{ url_for('signup') }}" style="font-weight:600;">Sign up</a>
+      </p>
+    </footer>
+  </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("toggle-password").addEventListener("click", function () {
+    const input = document.getElementById("password");
+    const icon = this.querySelector(".material-symbols-outlined");
+    const isPassword = input.type === "password";
+    input.type = isPassword ? "text" : "password";
+    icon.textContent = isPassword ? "visibility_off" : "visibility";
+    this.setAttribute("aria-label", isPassword ? "Hide password" : "Show password");
+  });
+</script>
 {% endblock %}

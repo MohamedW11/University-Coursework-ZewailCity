@@ -1,67 +1,110 @@
 {% extends "base.html" %}
-{% block title %}Sign up - Opportunity Access Platform{% endblock %}
-{% block main_class %}auth-container{% endblock %}
+{% block title %}Zewail City — Sign Up{% endblock %}
+{% block header %}{% endblock %}
+{% block main_class %}auth-shell{% endblock %}
+{% block flashes %}{% endblock %}
 
 {% block content %}
-<div class="card stack">
-  <div>
-    <h1 style="margin:0 0 0.25rem;">Sign up</h1>
-    <p class="muted" style="margin:0;">Join as a student or an opportunity provider.</p>
-  </div>
+<div class="auth-stack">
+  <a href="{{ url_for('index') }}" aria-label="Zewail City Home">
+    <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="auth-logo" />
+  </a>
 
-  <form method="post" class="stack">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <section class="card stack-lg">
+    <header class="stack" style="gap:0.25rem;">
+      <h1 class="headline-lg">Create account</h1>
+      <p class="muted" style="margin:0;">Choose your account type to get started.</p>
+    </header>
 
-    <div class="form-group">
-      <label for="role">Account type</label>
-      <select id="role" name="role" required>
-        <option value="student" {% if role == 'student' %}selected{% endif %}>Student</option>
-        <option value="provider" {% if role == 'provider' %}selected{% endif %}>Provider</option>
-      </select>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list" style="margin-bottom:0;">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div role="tablist" aria-label="Account type" class="segmented-tabs">
+      <button type="button" role="tab" id="role-student" class="seg-tab {% if role != 'provider' %}active{% endif %}" aria-selected="{{ 'true' if role != 'provider' else 'false' }}">Student</button>
+      <button type="button" role="tab" id="role-provider" class="seg-tab {% if role == 'provider' %}active{% endif %}" aria-selected="{{ 'true' if role == 'provider' else 'false' }}">Provider</button>
     </div>
 
-    <div class="form-group">
-      <label for="username">Username</label>
-      <input id="username" name="username" type="text" maxlength="50" value="{{ username or '' }}" required />
-    </div>
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" id="role-input" name="role" value="{{ role if role in ('student', 'provider') else 'student' }}" />
 
-    <div class="form-group">
-      <label for="email">Email</label>
-      <input id="email" name="email" type="email" maxlength="100" value="{{ email or '' }}" required />
-    </div>
+      <div class="form-group" id="org-name-group">
+        <label for="org_name">Organization name</label>
+        <input id="org_name" name="org_name" type="text" maxlength="100" placeholder="Zewail City Research Center" value="{{ org_name or '' }}" />
+      </div>
 
-    <div class="form-group">
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required />
-    </div>
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" maxlength="50" autocomplete="username" placeholder="mayalin" value="{{ username or '' }}" required />
+      </div>
 
-    <div class="form-group" id="org-name-group">
-      <label for="org_name">Organization name (Providers)</label>
-      <input id="org_name" name="org_name" type="text" maxlength="100" value="{{ org_name or '' }}" />
-    </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" maxlength="100" autocomplete="email" placeholder="maya.lin@zewailcity.edu.eg" value="{{ email or '' }}" required />
+      </div>
 
-    <button type="submit" class="btn">Create account</button>
-  </form>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required />
+          <button type="button" id="toggle-password" class="password-toggle" aria-label="Show password">
+            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+      </div>
 
-  <p class="muted" style="margin:0;">
-    Already have an account? <a href="{{ url_for('login') }}">Log in</a>
-  </p>
+      <button type="submit" class="btn" style="width:100%;margin-top:0.25rem;">Create account</button>
+    </form>
+
+    <footer class="divider-top" style="text-align:center;">
+      <p class="muted" style="margin:0;">
+        Already have an account?
+        <a href="{{ url_for('login') }}" style="font-weight:600;">Log in</a>
+      </p>
+    </footer>
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
   (function () {
-    const roleSelect = document.getElementById("role");
+    const roleInput = document.getElementById("role-input");
+    const studentBtn = document.getElementById("role-student");
+    const providerBtn = document.getElementById("role-provider");
     const orgGroup = document.getElementById("org-name-group");
     const orgInput = document.getElementById("org_name");
-    function toggleOrg() {
-      const isProvider = roleSelect.value === "provider";
+
+    function setRole(role) {
+      const isProvider = role === "provider";
+      roleInput.value = isProvider ? "provider" : "student";
+      studentBtn.classList.toggle("active", !isProvider);
+      providerBtn.classList.toggle("active", isProvider);
+      studentBtn.setAttribute("aria-selected", String(!isProvider));
+      providerBtn.setAttribute("aria-selected", String(isProvider));
       orgGroup.style.display = isProvider ? "flex" : "none";
       orgInput.required = isProvider;
     }
-    roleSelect.addEventListener("change", toggleOrg);
-    toggleOrg();
+
+    studentBtn.addEventListener("click", () => setRole("student"));
+    providerBtn.addEventListener("click", () => setRole("provider"));
+    setRole(roleInput.value);
+
+    document.getElementById("toggle-password").addEventListener("click", function () {
+      const input = document.getElementById("password");
+      const icon = this.querySelector(".material-symbols-outlined");
+      const isPassword = input.type === "password";
+      input.type = isPassword ? "text" : "password";
+      icon.textContent = isPassword ? "visibility_off" : "visibility";
+      this.setAttribute("aria-label", isPassword ? "Hide password" : "Show password");
+    });
   })();
 </script>
 {% endblock %}

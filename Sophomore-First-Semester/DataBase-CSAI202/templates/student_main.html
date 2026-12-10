@@ -1,84 +1,124 @@
 {% extends "base.html" %}
-{% block title %}Opportunities - Opportunity Access Platform{% endblock %}
+{% block title %}Zewail City — Opportunities{% endblock %}
 
 {% block header_controls %}
-<form method="get" action="{{ url_for('student_main') }}" class="search-form">
-  <input type="text" name="q" placeholder="Search title or description..." value="{{ q or '' }}" />
-  <button type="submit" class="btn btn-sm">Search</button>
+<form method="get" action="{{ url_for('student_main') }}" class="search-form" role="search">
+  <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+  <input class="search-input" type="search" name="q" aria-label="Search opportunities" placeholder="Search title or description..." value="{{ q or '' }}" />
   {% if q %}
-    <a href="{{ url_for('student_main') }}" class="btn btn-secondary btn-sm">Clear</a>
+    <a href="{{ url_for('student_main') }}" class="btn btn-secondary btn-sm" style="border-radius:9999px;">Clear</a>
   {% endif %}
 </form>
 {% endblock %}
 
 {% block nav_links %}
-<a href="{{ url_for('student_main') }}">Explore</a>
-<a href="{{ url_for('saved_opportunities') }}">Saved</a>
+<a href="{{ url_for('saved_opportunities') }}" class="nav-pill">
+  <span class="material-symbols-outlined" style="font-size:20px;color:var(--primary);font-variation-settings:'FILL' 1;" aria-hidden="true">bookmark</span>
+  <span>Saved</span>
+  <span id="saved-count" class="count-pill">{{ saved_count }}</span>
+</a>
 {% endblock %}
 
 {% block content %}
-<section>
-  <div class="row-between">
-    <h2 class="section-title" style="margin-top:0;">Recommended for you</h2>
-  </div>
-  {% if recommended %}
-    <div class="rec-row">
-      {% for opp in recommended %}
-        <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0">
-          <div class="opp-meta">
-            <span class="badge">{{ opp['category_name'] }}</span>
-            <span>{{ opp['shared_interests'] }} shared interest{{ '' if opp['shared_interests'] == 1 else 's' }}</span>
-          </div>
-          <h3>{{ opp['title'] }}</h3>
-          <div class="opp-meta">
-            <span>By {{ opp['poster_name'] }}</span>
-            <span>&middot;</span>
-            <span>Deadline: {{ opp['deadline'] }}</span>
-          </div>
-          <p class="muted" style="margin:0;">{{ opp['description'][:120] }}{% if opp['description']|length > 120 %}...{% endif %}</p>
-        </article>
-      {% endfor %}
-    </div>
-  {% else %}
-    <div class="card">
-      <p class="muted" style="margin:0;">No recommended opportunities match your eligibility and interests right now.</p>
-    </div>
-  {% endif %}
-</section>
+<div class="stack-lg" style="gap:2rem;">
+  <section class="welcome-banner">
+    <h1 class="display-title">
+      Welcome back, <span class="welcome-accent">{{ g.user['username'] }}</span>
+    </h1>
+    <p class="muted" style="margin:0;font-size:16px;">
+      Explore scholarships, internships, and competitions matched to your profile.
+    </p>
+  </section>
 
-<section>
-  <div class="row-between">
-    <h2 class="section-title">
-      All opportunities{% if q %} matching "{{ q }}"{% endif %}
-    </h2>
-    <span class="muted">{{ all_opportunities|length }} available</span>
-  </div>
-  {% if all_opportunities %}
-    <div class="opp-grid">
-      {% for opp in all_opportunities %}
-        <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0">
-          <div class="opp-meta">
-            <span class="badge">{{ opp['category_name'] }}</span>
-            {% if opp['levels_label'] %}
-              <span>{{ opp['levels_label'] }}</span>
-            {% endif %}
-          </div>
-          <h3>{{ opp['title'] }}</h3>
-          <div class="opp-meta">
-            <span>By {{ opp['poster_name'] }}</span>
-            <span>&middot;</span>
-            <span>Deadline: {{ opp['deadline'] }}</span>
-          </div>
-          <p class="muted" style="margin:0;">{{ opp['description'][:120] }}{% if opp['description']|length > 120 %}...{% endif %}</p>
-        </article>
-      {% endfor %}
+  <section class="stack" aria-labelledby="recommended-heading">
+    <div class="row-between">
+      <h2 id="recommended-heading" class="headline-lg">Recommended for you</h2>
+      <span class="muted" style="font-size:13px;font-weight:500;">Matched to your profile</span>
     </div>
-  {% else %}
-    <div class="card">
-      <p class="muted" style="margin:0;">No active opportunities found{% if q %} for "{{ q }}"{% endif %}.</p>
+
+    {% if recommended %}
+      <div class="opp-grid-3">
+        {% for opp in recommended %}
+          <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0" role="button">
+            <div class="stack" style="gap:0.6rem;">
+              <div class="row-between">
+                <span class="badge">{{ opp['category_name'] }}</span>
+                {% if opp['is_saved'] %}
+                  <span class="bookmark-dot" title="Saved">
+                    <span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:'FILL' 1;" aria-hidden="true">bookmark</span>
+                  </span>
+                {% endif %}
+              </div>
+              <div class="stack" style="gap:0.2rem;">
+                <h3 class="opp-card-title">{{ opp['title'] }}</h3>
+                <p class="muted" style="margin:0;">{{ opp['poster_name'] }}</p>
+              </div>
+            </div>
+            <div class="opp-card-footer">
+              <span class="badge badge-tint" style="font-variant-numeric:tabular-nums;">
+                <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">schedule</span>
+                <span>Due {{ opp['deadline'] }}</span>
+              </span>
+              <span class="muted" style="font-size:12px;">{{ opp['shared_interests'] }} shared interest{{ '' if opp['shared_interests'] == 1 else 's' }}</span>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card card-compact" style="background:var(--surface-low);">
+        <p class="muted" style="margin:0;">No recommended opportunities match your eligibility and interests right now.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="stack" aria-labelledby="all-opportunities-heading">
+    <div class="row-between">
+      <h2 id="all-opportunities-heading" class="headline-lg">
+        All opportunities{% if q %} matching "{{ q }}"{% endif %}
+      </h2>
+      <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">
+        {{ all_opportunities|length }} available
+      </span>
     </div>
-  {% endif %}
-</section>
+
+    {% if all_opportunities %}
+      <div class="opp-grid-3">
+        {% for opp in all_opportunities %}
+          <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0" role="button">
+            <div class="stack" style="gap:0.6rem;">
+              <div class="row-between">
+                <span class="badge">{{ opp['category_name'] }}</span>
+                {% if opp['is_saved'] %}
+                  <span class="bookmark-dot" title="Saved">
+                    <span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:'FILL' 1;" aria-hidden="true">bookmark</span>
+                  </span>
+                {% endif %}
+              </div>
+              <div class="stack" style="gap:0.2rem;">
+                <h3 class="opp-card-title">{{ opp['title'] }}</h3>
+                <p class="muted" style="margin:0;">{{ opp['poster_name'] }}</p>
+              </div>
+              <p class="muted" style="margin:0;">{{ opp['description'][:115] }}{% if opp['description']|length > 115 %}...{% endif %}</p>
+            </div>
+            <div class="opp-card-footer">
+              <span class="badge" style="font-variant-numeric:tabular-nums;">
+                <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">schedule</span>
+                <span>Due {{ opp['deadline'] }}</span>
+              </span>
+              {% if opp['levels_label'] %}
+                <span class="muted" style="font-size:12px;">{{ opp['levels_label'] }}</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card card-compact" style="background:var(--surface-low);">
+        <p class="muted" style="margin:0;">No active opportunities found{% if q %} for "{{ q }}"{% endif %}.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
 
 {% include "_side_panel.html" %}
 {% endblock %}

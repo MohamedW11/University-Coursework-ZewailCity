@@ -1,16 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Application Blocked - Opportunity Access Platform{% endblock %}
+{% block title %}Zewail City — Application Blocked{% endblock %}
 
 {% block content %}
-<div class="card stack" style="max-width:600px;margin:0 auto;">
-  <h1 style="margin:0;">Cannot open application</h1>
-  <p style="margin:0;">{{ reason }}</p>
+<div class="card stack-lg" style="max-width:600px;margin:2rem auto;">
+  <div class="row-between">
+    <h1 class="headline-lg">Cannot open application</h1>
+    <span class="badge badge-expired">Blocked</span>
+  </div>
+  <p class="muted" style="margin:0;">{{ reason }}</p>
   {% if failed_requirements %}
-    <div class="failed-box">
+    <div class="error-box">
       <strong>Failed requirements:</strong>
-      <ul class="req-list">
+      <ul class="req-items" style="margin-top:0.35rem;">
         {% for item in failed_requirements %}
-          <li>{{ item }}</li>
+          <li class="failed">
+            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">cancel</span>
+            <span>{{ item }}</span>
+          </li>
         {% endfor %}
       </ul>
     </div>

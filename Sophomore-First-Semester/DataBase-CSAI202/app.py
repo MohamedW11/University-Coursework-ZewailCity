@@ -697,8 +697,21 @@ def student_main():
 
     q = (request.args.get("q") or "").strip()
     today_str = db.local_today()
+    saved_count = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM SAVED_OPPORTUNITY WHERE student_id = ?",
+        (user_id,),
+    ).fetchone()["cnt"]
+    saved_ids = {
+        r["opportunity_id"]
+        for r in conn.execute(
+            "SELECT opportunity_id FROM SAVED_OPPORTUNITY WHERE student_id = ?",
+            (user_id,),
+        ).fetchall()
+    }
 
     recommended = get_recommended_opportunities(conn, user_id)
+    for item in recommended:
+        item["is_saved"] = item["opportunity_id"] in saved_ids
 
     sql = """
         SELECT
@@ -730,11 +743,13 @@ def student_main():
     for row in rows:
         item = dict(row)
         item["levels_label"] = _format_levels_label(row["has_hs"], row["has_ug"])
+        item["is_saved"] = row["opportunity_id"] in saved_ids
         all_opportunities.append(item)
 
     return render_template(
         "student_main.html",
         q=q,
+        saved_count=saved_count,
         recommended=recommended,
         all_opportunities=all_opportunities,
     )
@@ -1026,7 +1041,11 @@ def saved_opportunities():
         item["levels_label"] = _format_levels_label(row["has_hs"], row["has_ug"])
         saved_list.append(item)
 
-    return render_template("saved.html", saved_opportunities=saved_list)
+    return render_template(
+        "saved.html",
+        saved_opportunities=saved_list,
+        saved_count=len(saved_list),
+    )
 
 
 def _opportunity_form_context(conn, opp_form=None):

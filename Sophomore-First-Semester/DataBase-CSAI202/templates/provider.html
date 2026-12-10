@@ -1,55 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Provider Dashboard - Opportunity Access Platform{% endblock %}
+{% block title %}Zewail City — Provider Portal{% endblock %}
+
+{% block portal_label %}
+<span class="portal-title">Provider portal</span>
+{% endblock %}
+
+{% block nav_links %}
+<span class="badge badge-tint">Approved Provider</span>
+<span class="muted" style="font-weight:600;color:var(--on-surface);">{{ provider['org_name'] }}</span>
+{% endblock %}
 
 {% block content %}
-<div class="stack" style="gap:1.5rem;">
-  <div class="row-between">
-    <div>
-      <h1 style="margin:0;">{{ provider['org_name'] }}</h1>
-      <p class="muted" style="margin:0.2rem 0 0;">Manage your posted opportunities and publish new ones.</p>
+<div class="dashboard-grid">
+  <section aria-labelledby="own-opps-heading" class="col-span-7 stack-lg">
+    <div class="row-between">
+      <h1 id="own-opps-heading" class="headline-lg">Your opportunities</h1>
+      <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">{{ opportunities|length }} listed</span>
     </div>
-    <span class="badge badge-status-approved">Approved Provider</span>
-  </div>
 
-  <section class="card stack">
-    <h2 style="margin:0;">Your opportunities ({{ opportunities|length }})</h2>
     {% if opportunities %}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Category</th>
-              <th>Deadline</th>
-              <th>Levels</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for opp in opportunities %}
-              <tr>
-                <td><strong>{{ opp['title'] }}</strong></td>
-                <td>{{ opp['category_name'] }}</td>
-                <td>
-                  {{ opp['deadline'] }}
-                  {% if opp['is_expired'] %}
-                    <span class="badge badge-expired">Expired</span>
-                  {% endif %}
-                </td>
-                <td>{{ opp['levels_label'] }}</td>
-                <td><span class="badge badge-status-{{ opp['status'] }}">{{ opp['status'] }}</span></td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="stack">
+        {% for opp in opportunities %}
+          <article class="list-card">
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <span class="badge">{{ opp['category_name'] }}</span>
+              <span class="badge badge-status-{{ opp['status'] }}">{{ opp['status'] }}</span>
+              {% if opp['is_expired'] %}
+                <span class="badge badge-expired">Expired</span>
+              {% endif %}
+            </div>
+            <h2 class="opp-card-title">{{ opp['title'] }}</h2>
+            <p class="muted" style="margin:0;font-variant-numeric:tabular-nums;">
+              {{ opp['levels_label'] }} &middot; Due {{ opp['deadline'] }}
+            </p>
+          </article>
+        {% endfor %}
       </div>
     {% else %}
-      <p class="muted" style="margin:0;">You have not posted any opportunities yet.</p>
+      <div class="card card-compact" style="background:var(--surface-low);">
+        <p class="muted" style="margin:0;">You have not posted any opportunities yet.</p>
+      </div>
     {% endif %}
   </section>
 
-  <section class="card stack">
-    <h2 style="margin:0;">Add opportunity</h2>
+  <section aria-labelledby="add-opp-heading" class="col-span-5 card stack-lg">
+    <header class="stack divider-bottom" style="gap:0.25rem;">
+      <h2 id="add-opp-heading" class="headline-md">Add opportunity</h2>
+      <p class="muted" style="margin:0;">Publish a scholarship, internship, or competition for students.</p>
+    </header>
+
     {% set form_action = url_for('provider_dashboard') %}
     {% set form_type_field = false %}
     {% include "_add_opportunity_form.html" %}

@@ -1,23 +1,42 @@
-<div id="panel-backdrop" class="panel-backdrop"></div>
-<aside id="opp-side-panel" class="side-panel" aria-hidden="true">
-  <div class="side-panel-header">
-    <h2 id="panel-title" style="margin:0;font-size:1.15rem;">Opportunity details</h2>
-    <button type="button" id="panel-close-btn" class="btn btn-secondary btn-sm">Close</button>
-  </div>
-  <div class="side-panel-body">
-    <div id="panel-meta" class="opp-meta"></div>
-    <p id="panel-description" style="margin:0;white-space:pre-line;"></p>
-    <div>
-      <strong>Interests</strong>
-      <div id="panel-interests" class="opp-meta" style="margin-top:0.35rem;"></div>
+<div id="panel-overlay" class="panel-overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+  <div id="panel-backdrop" class="panel-backdrop"></div>
+  <aside id="opp-side-panel" class="side-panel" aria-hidden="true">
+    <div class="side-panel-content">
+      <div class="row-between">
+        <div id="panel-meta" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"></div>
+        <button type="button" id="panel-close-btn" class="btn btn-icon" aria-label="Close detail panel">
+          <span class="material-symbols-outlined" style="font-size:22px;" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="stack" style="gap:0.25rem;">
+        <h2 id="panel-title" class="display-title">Opportunity details</h2>
+        <p id="panel-poster" class="muted" style="margin:0;font-size:16px;"></p>
+      </div>
+
+      <div class="stack divider-top" style="gap:0.4rem;">
+        <strong style="font-size:14px;">About this opportunity</strong>
+        <p id="panel-description" class="muted" style="margin:0;font-size:15px;white-space:pre-line;"></p>
+      </div>
+
+      <div class="stack" style="gap:0.45rem;">
+        <strong style="font-size:14px;">Interests</strong>
+        <div id="panel-interests" class="chip-wrap"></div>
+      </div>
+
+      <div class="stack" style="gap:0.6rem;">
+        <strong id="panel-req-heading" style="font-size:14px;">Eligibility &amp; requirements</strong>
+        <div id="panel-status-banner"></div>
+        <ul id="panel-requirements" class="req-items"></ul>
+      </div>
     </div>
-    <div>
-      <strong>Requirements</strong>
-      <ul id="panel-requirements" class="req-list"></ul>
+
+    <div class="side-panel-footer">
+      <button type="button" id="panel-save-btn" class="btn btn-secondary">
+        <span id="panel-save-icon" class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">bookmark_border</span>
+        <span id="panel-save-label">Save</span>
+      </button>
+      <div id="panel-apply-slot"></div>
     </div>
-    <div class="row-between" style="margin-top:0.5rem;">
-      <button type="button" id="panel-save-btn" class="btn btn-secondary">Save</button>
-    </div>
-    <div id="panel-action"></div>
-  </div>
-</aside>
+  </aside>
+</div>
