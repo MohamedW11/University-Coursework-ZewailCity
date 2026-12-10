@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zewail City — CSAI 202 - Database Project</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Merriweather:wght@400;700;900&family=Wix+Madefor+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="hero-body">
+  <div id="cursor-circle" aria-hidden="true" class="cursor-circle"></div>
+
+  <div class="hero-shell">
+    <header class="hero-header">
+      <div class="hero-header-inner">
+        <a href="{{ url_for('index') }}" aria-label="Zewail City Home" class="brand-logo-link">
+          <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="brand-logo" />
+        </a>
+
+        <nav class="hero-nav" aria-label="Authentication">
+          {% if g.user %}
+            <a href="{{ url_for('dashboard') }}" class="hero-btn hero-btn-primary">Dashboard</a>
+            <form method="post" action="{{ url_for('logout') }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="hero-btn hero-btn-secondary">Log out</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="hero-btn hero-btn-secondary">Log in</a>
+            <a href="{{ url_for('signup') }}" class="hero-btn hero-btn-primary">Sign up</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    <main class="hero-main">
+      <h1 class="hero-title">
+        CSAI 202 - Database
+        <span tabindex="0" class="hero-swap">
+          <span class="hero-swap-default">Project</span>
+          <span class="hero-swap-alt">Bonus</span>
+        </span>
+      </h1>
+
+      <div class="student-pills">
+        {% for member in team_members %}
+          <div class="student-item">
+            <button type="button" class="student-btn">Student {{ loop.index }}</button>
+            <div role="tooltip" class="student-tooltip">
+              <p class="student-tooltip-name">{{ member.name }}</p>
+              <p class="student-tooltip-id">ID: {{ member.id }}</p>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const cursorCircle = document.getElementById("cursor-circle");
+    document.addEventListener("mousemove", function (e) {
+      cursorCircle.style.transform = "translate3d(" + (e.clientX - 220) + "px, " + (e.clientY - 220) + "px, 0)";
+    });
+  </script>
+</body>
+</html>

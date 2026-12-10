@@ -33,6 +33,13 @@ NATIONALITIES = [
 ]
 OPPORTUNITY_NATIONALITIES = [n for n in NATIONALITIES if n != "Other"]
 
+TEAM_MEMBERS = [
+    {"name": "Mohamed Wael Khalaf", "id": "202500952"},
+    {"name": "Abdelrahman Wael Ibrahim", "id": "202509555"},
+    {"name": "Mohamed Adel Ashmawy", "id": "202500171"},
+    {"name": "Saeed Mohamed", "id": "202400436"},
+]
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 
@@ -130,6 +137,11 @@ def role_required(*roles):
 
 @app.route("/")
 def index():
+    return render_template("home.html", team_members=TEAM_MEMBERS)
+
+
+@app.route("/dashboard")
+def dashboard():
     if g.user is None:
         return redirect(url_for("login"))
     return redirect_for_user(db.get_db(), g.user["user_id"])
