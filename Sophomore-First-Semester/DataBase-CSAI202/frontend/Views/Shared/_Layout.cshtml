@@ -1,0 +1,78 @@
+@{
+    var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var isAuthenticated = User?.Identity?.IsAuthenticated ?? false;
+    var username = User?.Identity?.Name ?? "";
+    var initials = username.Length >= 2 ? username[..2].ToUpperInvariant() : username.ToUpperInvariant();
+    var hideHeader = (ViewData["HideHeader"] as bool?) ?? false;
+    var hideFlashes = (ViewData["HideFlashes"] as bool?) ?? false;
+    var mainClass = (ViewData["MainClass"] as string) ?? "container";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="@csrfToken" />
+  <title>@(ViewData["Title"] ?? "Zewail City — Opportunity Access Platform")</title>
+  <link rel="icon" type="image/png" href="/static/zewail-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Wix+Madefor+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  @if (!hideHeader && isAuthenticated)
+  {
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <a class="brand-logo-link" href="/dashboard" aria-label="Zewail City Home">
+            <img src="/static/zewail-logo.png" alt="Zewail City" class="brand-logo" />
+          </a>
+          @await RenderSectionAsync("PortalLabel", required: false)
+        </div>
+
+        @await RenderSectionAsync("HeaderControls", required: false)
+
+        <nav class="topbar-nav" aria-label="Account navigation">
+          @await RenderSectionAsync("NavLinks", required: false)
+          <span class="user-chip">
+            <span class="user-avatar">@initials</span>
+            <span>@username</span>
+          </span>
+          <form method="post" action="/logout" style="display:inline;">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="nav-pill nav-pill-outline">
+              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">logout</span>
+              <span>Log out</span>
+            </button>
+          </form>
+        </nav>
+      </div>
+    </header>
+  }
+
+  <main class="@mainClass">
+    @if (!hideFlashes)
+    {
+      if (TempData["FlashError"] is string err)
+      {
+        <div class="flash-list"><div class="flash flash-error">@err</div></div>
+      }
+      else if (TempData["FlashSuccess"] is string ok)
+      {
+        <div class="flash-list"><div class="flash flash-success">@ok</div></div>
+      }
+      else if (TempData["FlashInfo"] is string info)
+      {
+        <div class="flash-list"><div class="flash flash-info">@info</div></div>
+      }
+    }
+
+    @RenderBody()
+  </main>
+
+  @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

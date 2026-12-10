@@ -1,4 +1,7 @@
 .env
-app.db
+*.zip
+backend/bin/
+backend/obj/
 __pycache__/
 *.pyc
+app.db

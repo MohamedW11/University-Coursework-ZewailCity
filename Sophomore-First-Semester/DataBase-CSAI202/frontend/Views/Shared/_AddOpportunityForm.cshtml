@@ -1,0 +1,189 @@
+@model OpportunityFormVm
+@{
+    var selectedLevels = (Model.TargetLevels.Count > 0 || !string.IsNullOrEmpty(Model.Title))
+        ? Model.TargetLevels
+        : new List<string> { "high_school", "undergraduate" };
+    bool hasHs = selectedLevels.Contains("high_school");
+    bool hasUg = selectedLevels.Contains("undergraduate");
+}
+<form method="post" action="@Model.FormAction" class="stack" id="add-opp-form">
+  @Html.AntiForgeryToken()
+  @if (Model.IncludeFormTypeField)
+  {
+    <input type="hidden" name="form_type" value="add_opportunity" />
+  }
+
+  <div class="form-group">
+    <label for="opp_title">Title</label>
+    <input id="opp_title" name="title" type="text" maxlength="150" placeholder="Nanoscience Summer Lab Internship" value="@Model.Title" required />
+  </div>
+
+  <div class="form-group">
+    <label for="opp_description">Description</label>
+    <textarea id="opp_description" name="description" rows="3" placeholder="Describe the program, eligibility highlights, and key details..." required>@Model.Description</textarea>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="opp_deadline">Deadline (today or later)</label>
+      <input id="opp_deadline" name="deadline" type="date" min="@Model.TodayStr" value="@Model.Deadline" required />
+    </div>
+    <div class="form-group">
+      <label for="opp_category">Category</label>
+      <select id="opp_category" name="category_id" required>
+        <option value="" disabled selected="@(string.IsNullOrEmpty(Model.CategoryId) ? "selected" : null)">Select category</option>
+        @foreach (var c in Model.Categories)
+        {
+          <option value="@c.Id" selected="@(Model.CategoryId == c.Id.ToString() ? "selected" : null)">@c.Name</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="opp_url">Application link (http/https)</label>
+    <input id="opp_url" name="application_url" type="url" maxlength="500" placeholder="https://example.com/apply" value="@Model.ApplicationUrl" required />
+  </div>
+
+  <div class="form-group">
+    <span class="field-label">Interests (select at least one)</span>
+    <div class="chip-wrap">
+      @foreach (var item in Model.Interests)
+      {
+        var isChecked = Model.InterestIds.Contains(item.Id.ToString());
+        <label class="chip-check">
+          <input type="checkbox" name="interest_ids" value="@item.Id" checked="@(isChecked ? "checked" : null)" />
+          <span>@item.Name</span>
+        </label>
+      }
+    </div>
+  </div>
+
+  <div class="form-group divider-top">
+    <span class="field-label">Who can apply</span>
+    <input type="checkbox" id="lvl_hs" name="target_levels" value="high_school" style="display:none;" checked="@(hasHs ? "checked" : null)" />
+    <input type="checkbox" id="lvl_ug" name="target_levels" value="undergraduate" style="display:none;" checked="@(hasUg ? "checked" : null)" />
+
+    <div class="option-grid-3" role="radiogroup" aria-label="Who can apply">
+      <button type="button" data-who="hs" class="option-btn who-btn @(hasHs && !hasUg ? "active" : "")">High school</button>
+      <button type="button" data-who="ug" class="option-btn who-btn @(hasUg && !hasHs ? "active" : "")">Undergraduate</button>
+      <button type="button" data-who="both" class="option-btn who-btn @(hasHs && hasUg ? "active" : "")">Both</button>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="opp_gender" class="field-label-sm">Gender (optional)</label>
+      <select id="opp_gender" name="gender_requirement">
+        <option value="">Any</option>
+        @foreach (var gOpt in AuthService.Genders)
+        {
+          <option value="@gOpt" selected="@(Model.GenderRequirement == gOpt ? "selected" : null)">@gOpt</option>
+        }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="opp_nationality" class="field-label-sm">Nationality (optional)</label>
+      <select id="opp_nationality" name="nationality_requirement">
+        <option value="">Any</option>
+        @foreach (var nOpt in AuthService.OpportunityNationalities)
+        {
+          <option value="@nOpt" selected="@(Model.NationalityRequirement == nOpt ? "selected" : null)">@nOpt</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div id="hs-reqs-box" class="criteria-box">
+    <span class="field-label">High school criteria (optional)</span>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="min_grade_level" class="field-label-sm">Min grade (10-12)</label>
+        <input id="min_grade_level" name="min_grade_level" type="number" min="10" max="12" placeholder="10" value="@Model.MinGradeLevel" />
+      </div>
+      <div class="form-group">
+        <label for="max_grade_level" class="field-label-sm">Max grade (10-12)</label>
+        <input id="max_grade_level" name="max_grade_level" type="number" min="10" max="12" placeholder="12" value="@Model.MaxGradeLevel" />
+      </div>
+      <div class="form-group">
+        <label for="min_score_percent" class="field-label-sm">Min score %</label>
+        <input id="min_score_percent" name="min_score_percent" type="number" step="0.01" min="0" max="100" placeholder="90" value="@Model.MinScorePercent" />
+      </div>
+    </div>
+    <div class="form-group">
+      <span class="field-label-sm">Accepted tracks (leave empty for any)</span>
+      <div class="chip-wrap">
+        @foreach (var t in Model.Tracks)
+        {
+          var isChecked = Model.TrackIds.Contains(t.Id.ToString());
+          <label class="chip-check">
+            <input type="checkbox" name="track_ids" value="@t.Id" checked="@(isChecked ? "checked" : null)" />
+            <span>@t.Name</span>
+          </label>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div id="ug-reqs-box" class="criteria-box">
+    <span class="field-label">Undergraduate criteria (optional)</span>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="min_year" class="field-label-sm">Min year (1-5)</label>
+        <input id="min_year" name="min_year" type="number" min="1" max="5" placeholder="1" value="@Model.MinYear" />
+      </div>
+      <div class="form-group">
+        <label for="max_year" class="field-label-sm">Max year (1-5)</label>
+        <input id="max_year" name="max_year" type="number" min="1" max="5" placeholder="5" value="@Model.MaxYear" />
+      </div>
+      <div class="form-group">
+        <label for="min_gpa" class="field-label-sm">Min GPA (0-4)</label>
+        <input id="min_gpa" name="min_gpa" type="number" step="0.01" min="0" max="4" placeholder="3.20" value="@Model.MinGpa" />
+      </div>
+    </div>
+    <div class="form-group">
+      <span class="field-label-sm">Accepted majors (leave empty for any)</span>
+      <div class="chip-wrap">
+        @foreach (var m in Model.Majors)
+        {
+          var isChecked = Model.MajorIds.Contains(m.Id.ToString());
+          <label class="chip-check">
+            <input type="checkbox" name="major_ids" value="@m.Id" checked="@(isChecked ? "checked" : null)" />
+            <span>@m.Name</span>
+          </label>
+        }
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="btn" style="width:100%;margin-top:0.25rem;">Publish opportunity</button>
+</form>
+
+<script>
+  (function () {
+    const hsCheck = document.getElementById("lvl_hs");
+    const ugCheck = document.getElementById("lvl_ug");
+    const hsBox = document.getElementById("hs-reqs-box");
+    const ugBox = document.getElementById("ug-reqs-box");
+    const whoBtns = document.querySelectorAll(".who-btn");
+
+    function syncBoxes() {
+      hsBox.style.display = hsCheck.checked ? "flex" : "none";
+      ugBox.style.display = ugCheck.checked ? "flex" : "none";
+    }
+
+    whoBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const mode = btn.getAttribute("data-who");
+        hsCheck.checked = mode === "hs" || mode === "both";
+        ugCheck.checked = mode === "ug" || mode === "both";
+        whoBtns.forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        syncBoxes();
+      });
+    });
+
+    syncBoxes();
+  })();
+</script>

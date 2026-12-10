@@ -1,28 +1,31 @@
-{% extends "base.html" %}
-{% block title %}Zewail City — Application Blocked{% endblock %}
+@{
+    ViewData["Title"] = "Zewail City — Application Blocked";
+    var reason = ViewData["Reason"] as string ?? "Cannot open application.";
+    var failed = (ViewData["FailedRequirements"] as List<string>) ?? new List<string>();
+}
 
-{% block content %}
 <div class="card stack-lg" style="max-width:600px;margin:2rem auto;">
   <div class="row-between">
     <h1 class="headline-lg">Cannot open application</h1>
     <span class="badge badge-expired">Blocked</span>
   </div>
-  <p class="muted" style="margin:0;">{{ reason }}</p>
-  {% if failed_requirements %}
+  <p class="muted" style="margin:0;">@reason</p>
+  @if (failed.Count > 0)
+  {
     <div class="error-box">
       <strong>Failed requirements:</strong>
       <ul class="req-items" style="margin-top:0.35rem;">
-        {% for item in failed_requirements %}
+        @foreach (var item in failed)
+        {
           <li class="failed">
             <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">cancel</span>
-            <span>{{ item }}</span>
+            <span>@item</span>
           </li>
-        {% endfor %}
+        }
       </ul>
     </div>
-  {% endif %}
+  }
   <div>
-    <a href="{{ url_for('student_main') }}" class="btn btn-secondary">Back to opportunities</a>
+    <a href="/opportunities" class="btn btn-secondary">Back to opportunities</a>
   </div>
 </div>
-{% endblock %}

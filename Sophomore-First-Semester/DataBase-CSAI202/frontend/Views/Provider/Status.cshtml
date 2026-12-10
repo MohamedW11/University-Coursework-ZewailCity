@@ -1,16 +1,18 @@
-{% extends "base.html" %}
-{% block title %}Zewail City — Provider Status{% endblock %}
-{% block header %}{% endblock %}
-{% block main_class %}auth-shell{% endblock %}
+@model ProviderInfoVm
+@{
+    ViewData["Title"] = "Zewail City — Provider Status";
+    ViewData["HideHeader"] = true;
+    ViewData["MainClass"] = "auth-shell";
+}
 
-{% block content %}
 <div class="auth-stack">
-  <a href="{{ url_for('index') }}" aria-label="Zewail City Home">
-    <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="auth-logo" />
+  <a href="/" aria-label="Zewail City Home">
+    <img src="/static/zewail-logo.png" alt="Zewail City" class="auth-logo" />
   </a>
 
   <section class="card stack-lg" style="align-items:center;text-align:center;">
-    {% if provider['approval_status'] == 'pending' %}
+    @if (Model.ApprovalStatus == "pending")
+    {
       <span class="status-icon-circle pending">
         <span class="material-symbols-outlined" style="font-size:28px;" aria-hidden="true">hourglass_top</span>
       </span>
@@ -18,10 +20,12 @@
         <span class="badge badge-tint">Pending review</span>
         <h1 class="headline-lg">Waiting for admin approval</h1>
         <p class="muted" style="margin:0;">
-          Our team is reviewing <strong style="color:var(--on-surface);">{{ provider['org_name'] }}</strong>. You will be able to publish opportunities once approved.
+          Our team is reviewing <strong style="color:var(--on-surface);">@Model.OrgName</strong>. You will be able to publish opportunities once approved.
         </p>
       </div>
-    {% elif provider['approval_status'] == 'rejected' %}
+    }
+    else if (Model.ApprovalStatus == "rejected")
+    {
       <span class="status-icon-circle rejected">
         <span class="material-symbols-outlined" style="font-size:28px;" aria-hidden="true">error</span>
       </span>
@@ -31,13 +35,13 @@
       </div>
       <div class="error-box" style="width:100%;text-align:left;">
         <strong style="font-size:14px;">Reason</strong>
-        <p style="margin:0;font-size:14px;">{{ provider['rejection_reason'] or 'No reason provided.' }}</p>
+        <p style="margin:0;font-size:14px;">@(Model.RejectionReason ?? "No reason provided.")</p>
       </div>
-    {% endif %}
+    }
 
     <div class="divider-top" style="width:100%;text-align:center;">
-      <form method="post" action="{{ url_for('logout') }}" style="display:inline;">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <form method="post" action="/logout" style="display:inline;">
+        @Html.AntiForgeryToken()
         <button type="submit" style="background:none;border:none;color:var(--primary);font:inherit;font-size:14px;font-weight:600;cursor:pointer;">
           Sign out
         </button>
@@ -45,4 +49,3 @@
     </div>
   </section>
 </div>
-{% endblock %}

@@ -1,40 +1,48 @@
-{% extends "base.html" %}
-{% block title %}Zewail City — Provider Portal{% endblock %}
+@model List<OpportunityCardVm>
+@{
+    ViewData["Title"] = "Zewail City — Provider Portal";
+    var provider = (ViewData["Provider"] as ProviderInfoVm)!;
+    var oppForm = (ViewData["OpportunityForm"] as OpportunityFormVm)!;
+}
 
-{% block content %}
 <div class="dashboard-grid">
   <section aria-labelledby="own-opps-heading" class="col-span-7 stack-lg">
     <div class="row-between">
       <div class="stack" style="gap:0.15rem;">
         <h1 id="own-opps-heading" class="headline-lg">Your opportunities</h1>
-        <span class="muted">{{ provider['org_name'] }}</span>
+        <span class="muted">@provider.OrgName</span>
       </div>
-      <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">{{ opportunities|length }} listed</span>
+      <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">@Model.Count listed</span>
     </div>
 
-    {% if opportunities %}
+    @if (Model.Count > 0)
+    {
       <div class="stack">
-        {% for opp in opportunities %}
+        @foreach (var opp in Model)
+        {
           <article class="list-card">
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <span class="badge">{{ opp['category_name'] }}</span>
-              <span class="badge badge-status-{{ opp['status'] }}">{{ opp['status'] }}</span>
-              {% if opp['is_expired'] %}
+              <span class="badge">@opp.CategoryName</span>
+              <span class="badge badge-status-@opp.Status">@opp.Status</span>
+              @if (opp.IsExpired)
+              {
                 <span class="badge badge-expired">Expired</span>
-              {% endif %}
+              }
             </div>
-            <h2 class="opp-card-title">{{ opp['title'] }}</h2>
+            <h2 class="opp-card-title">@opp.Title</h2>
             <p class="muted" style="margin:0;font-variant-numeric:tabular-nums;">
-              {{ opp['levels_label'] }} &middot; Due {{ opp['deadline'] }}
+              @opp.LevelsLabel &middot; Due @opp.Deadline.ToString("yyyy-MM-dd")
             </p>
           </article>
-        {% endfor %}
+        }
       </div>
-    {% else %}
+    }
+    else
+    {
       <div class="card card-compact" style="background:var(--surface-low);">
         <p class="muted" style="margin:0;">You have not posted any opportunities yet.</p>
       </div>
-    {% endif %}
+    }
   </section>
 
   <section aria-labelledby="add-opp-heading" class="col-span-5 card stack-lg">
@@ -43,9 +51,6 @@
       <p class="muted" style="margin:0;">Publish a scholarship, internship, or competition for students.</p>
     </header>
 
-    {% set form_action = url_for('provider_dashboard') %}
-    {% set form_type_field = false %}
-    {% include "_add_opportunity_form.html" %}
+    <partial name="_AddOpportunityForm" model="oppForm" />
   </section>
 </div>
-{% endblock %}

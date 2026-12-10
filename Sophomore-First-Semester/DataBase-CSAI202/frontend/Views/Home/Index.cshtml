@@ -1,14 +1,19 @@
+@model TeamMember[]
+@{
+    Layout = null;
+    var isAuth = User?.Identity?.IsAuthenticated ?? false;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zewail City — CSAI 202 - Database Project</title>
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='zewail-logo.png') }}" />
+  <link rel="icon" type="image/png" href="/static/zewail-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Merriweather:wght@400;700;900&family=Wix+Madefor+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="hero-body">
   <div id="cursor-circle" aria-hidden="true" class="cursor-circle"></div>
@@ -16,21 +21,24 @@
   <div class="hero-shell">
     <header class="hero-header">
       <div class="hero-header-inner">
-        <a href="{{ url_for('index') }}" aria-label="Zewail City Home" class="brand-logo-link">
-          <img src="{{ url_for('static', filename='zewail-logo.png') }}" alt="Zewail City" class="brand-logo" />
+        <a href="/" aria-label="Zewail City Home" class="brand-logo-link">
+          <img src="/static/zewail-logo.png" alt="Zewail City" class="brand-logo" />
         </a>
 
         <nav class="hero-nav" aria-label="Authentication">
-          {% if g.user %}
-            <a href="{{ url_for('dashboard') }}" class="hero-btn hero-btn-primary">Dashboard</a>
-            <form method="post" action="{{ url_for('logout') }}" style="display:inline;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          @if (isAuth)
+          {
+            <a href="/dashboard" class="hero-btn hero-btn-primary">Dashboard</a>
+            <form method="post" action="/logout" style="display:inline;">
+              @Html.AntiForgeryToken()
               <button type="submit" class="hero-btn hero-btn-secondary">Log out</button>
             </form>
-          {% else %}
-            <a href="{{ url_for('login') }}" class="hero-btn hero-btn-secondary">Log in</a>
-            <a href="{{ url_for('signup') }}" class="hero-btn hero-btn-primary">Sign up</a>
-          {% endif %}
+          }
+          else
+          {
+            <a href="/login" class="hero-btn hero-btn-secondary">Log in</a>
+            <a href="/signup" class="hero-btn hero-btn-primary">Sign up</a>
+          }
         </nav>
       </div>
     </header>
@@ -45,15 +53,17 @@
       </h1>
 
       <div class="student-pills">
-        {% for member in team_members %}
+        @for (var i = 0; i < Model.Length; i++)
+        {
+          var member = Model[i];
           <div class="student-item">
-            <button type="button" class="student-btn">Student {{ loop.index }}</button>
+            <button type="button" class="student-btn">Student @(i + 1)</button>
             <div role="tooltip" class="student-tooltip">
-              <p class="student-tooltip-name">{{ member.name }}</p>
-              <p class="student-tooltip-id">ID: {{ member.id }}</p>
+              <p class="student-tooltip-name">@member.Name</p>
+              <p class="student-tooltip-id">ID: @member.Id</p>
             </div>
           </div>
-        {% endfor %}
+        }
       </div>
     </main>
   </div>

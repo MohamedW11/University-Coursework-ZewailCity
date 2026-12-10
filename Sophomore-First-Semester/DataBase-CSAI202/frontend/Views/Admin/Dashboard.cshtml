@@ -1,82 +1,88 @@
-{% extends "base.html" %}
-{% block title %}Zewail City — Admin Portal{% endblock %}
+@model AdminDashboardVm
+@{
+    ViewData["Title"] = "Zewail City — Admin Portal";
+}
 
-{% block portal_label %}
+@section PortalLabel {
 <span class="portal-title">Admin portal</span>
-{% endblock %}
+}
 
-{% block nav_links %}
-<span class="badge badge-tint">{{ 'Super Admin' if is_super_admin else 'Administrator' }}</span>
-{% endblock %}
+@section NavLinks {
+<span class="badge badge-tint">@(Model.IsSuperAdmin ? "Super Admin" : "Administrator")</span>
+}
 
-{% block content %}
 <div class="dashboard-grid">
   <div class="col-span-6 stack-lg" style="gap:2rem;">
     <section aria-labelledby="pending-providers-heading" class="stack-lg">
       <div class="row-between">
         <h1 id="pending-providers-heading" class="headline-lg">Pending providers</h1>
-        <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">{{ pending_providers|length }} awaiting review</span>
+        <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">@Model.PendingProviders.Count awaiting review</span>
       </div>
 
-      {% if pending_providers %}
+      @if (Model.PendingProviders.Count > 0)
+      {
         <div class="stack">
-          {% for p in pending_providers %}
+          @foreach (var p in Model.PendingProviders)
+          {
             <article class="list-card">
               <div class="row-between" style="align-items:flex-start;">
                 <div class="stack" style="gap:0.2rem;">
-                  <strong style="font-size:17px;">{{ p['org_name'] }}</strong>
-                  <span class="muted">{{ p['username'] }} &middot; {{ p['email'] }}</span>
+                  <strong style="font-size:17px;">@p.OrgName</strong>
+                  <span class="muted">@p.Username &middot; @p.Email</span>
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <form method="post" action="{{ url_for('admin_dashboard') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <form method="post" action="/admin">
+                    @Html.AntiForgeryToken()
                     <input type="hidden" name="form_type" value="approve_provider" />
-                    <input type="hidden" name="provider_id" value="{{ p['user_id'] }}" />
+                    <input type="hidden" name="provider_id" value="@p.UserId" />
                     <button type="submit" class="btn btn-sm">Approve</button>
                   </form>
-                  <button type="button" class="btn btn-danger-outline btn-sm reject-toggle-btn" data-target="reject-box-{{ p['user_id'] }}">Reject</button>
+                  <button type="button" class="btn btn-danger-outline btn-sm reject-toggle-btn" data-target="reject-box-@p.UserId">Reject</button>
                 </div>
               </div>
 
-              <form method="post" action="{{ url_for('admin_dashboard') }}" id="reject-box-{{ p['user_id'] }}" class="stack divider-top" style="display:none;gap:0.5rem;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <form method="post" action="/admin" id="reject-box-@p.UserId" class="stack divider-top" style="display:none;gap:0.5rem;">
+                @Html.AntiForgeryToken()
                 <input type="hidden" name="form_type" value="reject_provider" />
-                <input type="hidden" name="provider_id" value="{{ p['user_id'] }}" />
-                <label for="reason-{{ p['user_id'] }}" class="field-label-sm">Rejection reason</label>
+                <input type="hidden" name="provider_id" value="@p.UserId" />
+                <label for="reason-@p.UserId" class="field-label-sm">Rejection reason</label>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <input id="reason-{{ p['user_id'] }}" name="rejection_reason" type="text" maxlength="255" placeholder="Enter reason for rejection..." style="flex:1;min-width:180px;" required />
+                  <input id="reason-@p.UserId" name="rejection_reason" type="text" maxlength="255" placeholder="Enter reason for rejection..." style="flex:1;min-width:180px;" required />
                   <button type="submit" class="btn btn-danger btn-sm">Confirm rejection</button>
                 </div>
               </form>
             </article>
-          {% endfor %}
+          }
         </div>
-      {% else %}
+      }
+      else
+      {
         <div class="card card-compact" style="background:var(--surface-low);">
           <p class="muted" style="margin:0;">No pending providers waiting for review.</p>
         </div>
-      {% endif %}
+      }
     </section>
 
-    {% if is_super_admin %}
+    @if (Model.IsSuperAdmin)
+    {
       <section aria-labelledby="add-admin-heading" class="card stack-lg">
         <header class="stack divider-bottom" style="gap:0.25rem;">
           <h2 id="add-admin-heading" class="headline-md">Add admin</h2>
           <p class="muted" style="margin:0;">Only the seeded super admin can create additional admin accounts.</p>
         </header>
 
-        <form method="post" action="{{ url_for('admin_dashboard') }}" class="stack">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <form method="post" action="/admin" class="stack">
+          @Html.AntiForgeryToken()
           <input type="hidden" name="form_type" value="add_admin" />
 
           <div class="form-group">
             <label for="admin_username">Username</label>
-            <input id="admin_username" name="username" type="text" maxlength="50" placeholder="nadia.hassan" value="{{ admin_form.get('username', '') }}" required />
+            <input id="admin_username" name="username" type="text" maxlength="50" placeholder="nadia.hassan" value="@Model.AdminUsername" required />
           </div>
 
           <div class="form-group">
             <label for="admin_email">Email</label>
-            <input id="admin_email" name="email" type="email" maxlength="100" placeholder="nadia.hassan@zewailcity.edu.eg" value="{{ admin_form.get('email', '') }}" required />
+            <input id="admin_email" name="email" type="email" maxlength="100" placeholder="nadia.hassan@zewailcity.edu.eg" value="@Model.AdminEmail" required />
           </div>
 
           <div class="form-group">
@@ -92,7 +98,7 @@
           <button type="submit" class="btn" style="width:100%;">Add admin</button>
         </form>
       </section>
-    {% endif %}
+    }
   </div>
 
   <section aria-labelledby="add-opp-heading" class="col-span-6 card stack-lg">
@@ -101,14 +107,11 @@
       <p class="muted" style="margin:0;">Publish a scholarship, internship, or competition directly to the feed.</p>
     </header>
 
-    {% set form_action = url_for('admin_dashboard') %}
-    {% set form_type_field = true %}
-    {% include "_add_opportunity_form.html" %}
+    <partial name="_AddOpportunityForm" model="Model.OpportunityForm" />
   </section>
 </div>
-{% endblock %}
 
-{% block scripts %}
+@section Scripts {
 <script>
   document.querySelectorAll(".reject-toggle-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -130,4 +133,4 @@
     });
   }
 </script>
-{% endblock %}
+}

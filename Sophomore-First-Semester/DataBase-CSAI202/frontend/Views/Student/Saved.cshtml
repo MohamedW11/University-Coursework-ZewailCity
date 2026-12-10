@@ -1,67 +1,76 @@
-{% extends "base.html" %}
-{% block title %}Zewail City — Saved Opportunities{% endblock %}
+@model List<OpportunityCardVm>
+@{
+    ViewData["Title"] = "Zewail City — Saved Opportunities";
+    var savedCount = (ViewData["SavedCount"] as int?) ?? Model.Count;
+}
 
-{% block header_controls %}
-<form method="get" action="{{ url_for('student_main') }}" class="search-form" role="search">
+@section HeaderControls {
+<form method="get" action="/opportunities" class="search-form" role="search">
   <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
   <input class="search-input" type="search" name="q" aria-label="Search opportunities" placeholder="Search opportunities..." />
 </form>
-{% endblock %}
+}
 
-{% block nav_links %}
-<a href="{{ url_for('student_main') }}" class="nav-pill">Explore</a>
-<a href="{{ url_for('saved_opportunities') }}" class="nav-pill active" aria-current="page">
+@section NavLinks {
+<a href="/opportunities" class="nav-pill">Explore</a>
+<a href="/saved" class="nav-pill active" aria-current="page">
   <span class="material-symbols-outlined" style="font-size:20px;color:var(--primary);font-variation-settings:'FILL' 1;" aria-hidden="true">bookmark</span>
   <span>Saved</span>
-  <span id="saved-count" class="count-pill">{{ saved_count }}</span>
+  <span id="saved-count" class="count-pill">@savedCount</span>
 </a>
-{% endblock %}
+}
 
-{% block content %}
 <div class="stack-lg">
   <div class="row-between">
     <div class="stack" style="gap:0.25rem;">
       <h1 class="display-title">Saved opportunities</h1>
       <p class="muted" style="margin:0;">Keep track of deadlines and open any opportunity to view requirements or apply.</p>
     </div>
-    <span id="saved-results-label" class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">{{ saved_count }} saved</span>
+    <span id="saved-results-label" class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">@savedCount saved</span>
   </div>
 
-  {% if saved_opportunities %}
+  @if (Model.Count > 0)
+  {
     <div id="saved-grid" class="opp-grid-3">
-      {% for opp in saved_opportunities %}
-        <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0" role="button">
+      @foreach (var opp in Model)
+      {
+        var snippet = opp.Description.Length > 115 ? opp.Description[..115] + "..." : opp.Description;
+        <article class="opp-card" data-opportunity-id="@opp.OpportunityId" tabindex="0" role="button">
           <div class="stack" style="gap:0.6rem;">
             <div class="row-between">
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                <span class="badge">{{ opp['category_name'] }}</span>
-                {% if opp['is_expired'] %}
+                <span class="badge">@opp.CategoryName</span>
+                @if (opp.IsExpired)
+                {
                   <span class="badge badge-expired">Expired</span>
-                {% endif %}
+                }
               </div>
               <span class="bookmark-dot" title="Saved">
                 <span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:'FILL' 1;" aria-hidden="true">bookmark</span>
               </span>
             </div>
             <div class="stack" style="gap:0.2rem;">
-              <h3 class="opp-card-title">{{ opp['title'] }}</h3>
-              <p class="muted" style="margin:0;">{{ opp['poster_name'] }}</p>
+              <h3 class="opp-card-title">@opp.Title</h3>
+              <p class="muted" style="margin:0;">@opp.PosterName</p>
             </div>
-            <p class="muted" style="margin:0;">{{ opp['description'][:115] }}{% if opp['description']|length > 115 %}...{% endif %}</p>
+            <p class="muted" style="margin:0;">@snippet</p>
           </div>
           <div class="opp-card-footer">
-            <span class="badge {% if opp['is_expired'] %}badge-expired{% else %}badge-tint{% endif %}" style="font-variant-numeric:tabular-nums;">
+            <span class="badge @(opp.IsExpired ? "badge-expired" : "badge-tint")" style="font-variant-numeric:tabular-nums;">
               <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">schedule</span>
-              <span>Due {{ opp['deadline'] }}</span>
+              <span>Due @opp.Deadline.ToString("yyyy-MM-dd")</span>
             </span>
-            {% if opp['levels_label'] %}
-              <span class="muted" style="font-size:12px;">{{ opp['levels_label'] }}</span>
-            {% endif %}
+            @if (!string.IsNullOrEmpty(opp.LevelsLabel))
+            {
+              <span class="muted" style="font-size:12px;">@opp.LevelsLabel</span>
+            }
           </div>
         </article>
-      {% endfor %}
+      }
     </div>
-  {% else %}
+  }
+  else
+  {
     <div class="empty-state-box">
       <span class="status-icon-circle pending">
         <span class="material-symbols-outlined" style="font-size:24px;" aria-hidden="true">bookmark_border</span>
@@ -70,14 +79,13 @@
         <h2 class="headline-md">No saved opportunities yet</h2>
         <p class="muted" style="margin:0;">Bookmark scholarships, internships, or competitions from the main feed to track them here.</p>
       </div>
-      <a href="{{ url_for('student_main') }}" class="btn">Browse opportunities</a>
+      <a href="/opportunities" class="btn">Browse opportunities</a>
     </div>
-  {% endif %}
+  }
 </div>
 
-{% include "_side_panel.html" %}
-{% endblock %}
+<partial name="_SidePanel" />
 
-{% block scripts %}
-<script src="{{ url_for('static', filename='app.js') }}"></script>
-{% endblock %}
+@section Scripts {
+<script src="/static/app.js"></script>
+}
