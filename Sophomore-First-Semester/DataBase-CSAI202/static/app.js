@@ -77,8 +77,6 @@
       });
     }
 
-    btnSave.textContent = data.is_saved ? "Saved" : "Save";
-    btnSave.className = data.is_saved ? "btn btn-secondary" : "btn btn-secondary";
     btnSave.dataset.saved = data.is_saved ? "1" : "0";
     btnSave.textContent = data.is_saved ? "Unsave" : "Save";
 
