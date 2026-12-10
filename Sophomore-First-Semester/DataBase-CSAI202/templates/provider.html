@@ -1,20 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Zewail City — Provider Portal{% endblock %}
 
-{% block portal_label %}
-<span class="portal-title">Provider portal</span>
-{% endblock %}
-
-{% block nav_links %}
-<span class="badge badge-tint">Approved Provider</span>
-<span class="muted" style="font-weight:600;color:var(--on-surface);">{{ provider['org_name'] }}</span>
-{% endblock %}
-
 {% block content %}
 <div class="dashboard-grid">
   <section aria-labelledby="own-opps-heading" class="col-span-7 stack-lg">
     <div class="row-between">
-      <h1 id="own-opps-heading" class="headline-lg">Your opportunities</h1>
+      <div class="stack" style="gap:0.15rem;">
+        <h1 id="own-opps-heading" class="headline-lg">Your opportunities</h1>
+        <span class="muted">{{ provider['org_name'] }}</span>
+      </div>
       <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">{{ opportunities|length }} listed</span>
     </div>
 
