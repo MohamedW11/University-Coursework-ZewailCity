@@ -477,6 +477,71 @@ def seed_database(dsn=None):
             },
         ]
 
+        # Generate 78 more varied opportunities (13 themes x 6 categories) -> 100 total
+        themes = [
+            ("Artificial Intelligence", ["Computer Science", "Mathematics"], ["STEM", "Math", "American Diploma"], ["Computer Science", "Data Science and AI"]),
+            ("Quantum & Photonics", ["Physics", "Mathematics"], ["STEM", "Science"], ["Science", "Engineering"]),
+            ("Clean Energy", ["Environmental", "Engineering"], ["STEM", "Science", "IGCSE"], ["Engineering", "Science"]),
+            ("Aerospace Systems", ["Aerospace", "Engineering", "Physics"], ["STEM", "Science"], ["Engineering", "Computer Science"]),
+            ("Biomedical Research", ["Biology", "Chemistry"], ["Science", "STEM"], ["Medicine", "Pharmacy", "Science"]),
+            ("FinTech & Markets", ["Business", "Economics", "Computer Science"], ["Math", "American Diploma", "IGCSE"], ["Business", "Economics", "Computer Science"]),
+            ("Embedded Robotics", ["Engineering", "Computer Science"], ["STEM", "Math"], ["Engineering", "Computer Science"]),
+            ("Cybersecurity", ["Computer Science", "Engineering"], ["STEM", "IGCSE", "American Diploma"], ["Computer Science", "Data Science and AI"]),
+            ("Public Policy & Diplomacy", ["Politics", "Debate", "Writing"], ["Literature", "American Diploma"], ["Political Science", "Mass Communication"]),
+            ("Digital Journalism", ["Media", "Writing", "Arts"], ["Literature", "IGCSE"], ["Mass Communication", "Arts"]),
+            ("Applied Cryptography", ["Mathematics", "Computer Science"], ["Math", "STEM"], ["Computer Science", "Data Science and AI", "Science"]),
+            ("Water & Materials Chemistry", ["Chemistry", "Environmental", "Engineering"], ["Science", "STEM"], ["Science", "Engineering"]),
+            ("Creative Design & Storytelling", ["Arts", "Media", "Writing"], ["Literature", "American Diploma", "IGCSE"], ["Arts", "Other"]),
+        ]
+        category_templates = [
+            ("Scholarship", "Merit tuition scholarship for students focusing on {theme}."),
+            ("Internship", "Hands-on industry placement and mentorship in {theme}."),
+            ("Competition", "Regional challenge inviting student teams to solve {theme} problems."),
+            ("Program", "Intensive multi-week workshop and seminar series on {theme}."),
+            ("Fellowship", "Research and leadership cohort supporting projects in {theme}."),
+            ("Grant", "Project micro-grant funding student prototypes in {theme}."),
+        ]
+        posters = [prov1_id, prov2_id, admin_id]
+        nationalities_pool = [None, None, None, "Egyptian", "Saudi", "Emirati", "Jordanian", "Palestinian", "Sudanese", "Syrian"]
+        genders_pool = [None, None, None, None, "Male", "Female"]
+
+        idx = 0
+        for theme_name, theme_interests, theme_tracks, theme_majors in themes:
+            for cat_name, desc_pattern in category_templates:
+                idx += 1
+                slug = f"{theme_name}-{cat_name}-{idx}".lower().replace(" & ", "-").replace(" ", "-")
+                level_mode = idx % 3  # 0: both, 1: hs only, 2: ug only
+                hs_cfg = None
+                ug_cfg = None
+
+                if level_mode in (0, 1):
+                    min_g = 10 + (idx % 2)
+                    max_g = 12
+                    min_s = 80.0 + (idx % 4) * 4.0 if idx % 2 == 0 else None
+                    picked_tracks = theme_tracks if idx % 3 != 0 else []
+                    hs_cfg = {"min_g": min_g, "max_g": max_g, "min_s": min_s, "tracks": picked_tracks}
+
+                if level_mode in (0, 2):
+                    min_y = 1 + (idx % 2)
+                    max_y = 4 if idx % 2 == 0 else 5
+                    min_gpa = round(2.6 + (idx % 4) * 0.25, 2) if idx % 2 == 1 else None
+                    picked_majors = theme_majors if idx % 3 != 1 else []
+                    ug_cfg = {"min_y": min_y, "max_y": max_y, "min_gpa": min_gpa, "majors": picked_majors}
+
+                opportunities.append({
+                    "title": f"{theme_name} {cat_name} #{idx}",
+                    "description": desc_pattern.format(theme=theme_name),
+                    "days": 4 + idx * 2,
+                    "url": f"https://example.com/{slug}",
+                    "gender": genders_pool[idx % len(genders_pool)],
+                    "nationality": nationalities_pool[idx % len(nationalities_pool)],
+                    "posted_by": posters[idx % len(posters)],
+                    "category": cat_name,
+                    "interests": theme_interests,
+                    "hs": hs_cfg,
+                    "ug": ug_cfg,
+                })
+
         for opp in opportunities:
             deadline_val = today + timedelta(days=opp["days"])
             row = db.execute_returning(
