@@ -515,12 +515,232 @@ def render_onboarding_step(conn, step, data):
     )
 
 
+def get_failed_requirements(conn, student_id, opportunity_id):
+    """Return list of failed requirement strings for student & opportunity. Empty list = eligible."""
+    student = conn.execute(
+        """
+        SELECT user_id, gender, nationality, education_level
+        FROM STUDENT
+        WHERE user_id = ?
+        """,
+        (student_id,),
+    ).fetchone()
+    if student is None:
+        return ["Student profile is incomplete."]
+
+    opp = conn.execute(
+        """
+        SELECT opportunity_id, gender_requirement, nationality_requirement
+        FROM OPPORTUNITY
+        WHERE opportunity_id = ?
+        """,
+        (opportunity_id,),
+    ).fetchone()
+    if opp is None:
+        return ["Opportunity not found."]
+
+    failed = []
+    hs_opp = conn.execute(
+        """
+        SELECT min_grade_level, max_grade_level, min_score_percent
+        FROM HS_OPPORTUNITY
+        WHERE opportunity_id = ?
+        """,
+        (opportunity_id,),
+    ).fetchone()
+    ug_opp = conn.execute(
+        """
+        SELECT min_year, max_year, min_gpa
+        FROM UG_OPPORTUNITY
+        WHERE opportunity_id = ?
+        """,
+        (opportunity_id,),
+    ).fetchone()
+
+    level = student["education_level"]
+    if level == "high_school" and hs_opp is None:
+        failed.append("Not open to high school students.")
+    elif level == "undergraduate" and ug_opp is None:
+        failed.append("Not open to undergraduate students.")
+
+    if opp["gender_requirement"] and student["gender"] != opp["gender_requirement"]:
+        failed.append(f"Gender must be {opp['gender_requirement']}.")
+
+    if opp["nationality_requirement"] and student["nationality"] != opp["nationality_requirement"]:
+        failed.append(f"Nationality must be {opp['nationality_requirement']}.")
+
+    if level == "high_school" and hs_opp is not None:
+        hs_stud = conn.execute(
+            """
+            SELECT grade_level, score_percent, track_id
+            FROM HS_STUDENT
+            WHERE user_id = ?
+            """,
+            (student_id,),
+        ).fetchone()
+        if hs_stud is None:
+            failed.append("High school profile details are missing.")
+        else:
+            if hs_opp["min_grade_level"] is not None and hs_stud["grade_level"] < hs_opp["min_grade_level"]:
+                failed.append(f"Minimum grade level is {hs_opp['min_grade_level']}.")
+            if hs_opp["max_grade_level"] is not None and hs_stud["grade_level"] > hs_opp["max_grade_level"]:
+                failed.append(f"Maximum grade level is {hs_opp['max_grade_level']}.")
+            if hs_opp["min_score_percent"] is not None and float(hs_stud["score_percent"]) < float(hs_opp["min_score_percent"]):
+                failed.append(f"Minimum score is {float(hs_opp['min_score_percent']):g}%.")
+
+            accepted_tracks = conn.execute(
+                """
+                SELECT t.track_id, t.name
+                FROM HS_OPPORTUNITY_TRACK hot
+                JOIN TRACK t ON t.track_id = hot.track_id
+                WHERE hot.opportunity_id = ?
+                ORDER BY t.name
+                """,
+                (opportunity_id,),
+            ).fetchall()
+            if accepted_tracks and hs_stud["track_id"] not in {r["track_id"] for r in accepted_tracks}:
+                track_names = ", ".join(r["name"] for r in accepted_tracks)
+                failed.append(f"Accepted tracks: {track_names}.")
+
+    elif level == "undergraduate" and ug_opp is not None:
+        ug_stud = conn.execute(
+            """
+            SELECT gpa, year_of_study, major_id
+            FROM UG_STUDENT
+            WHERE user_id = ?
+            """,
+            (student_id,),
+        ).fetchone()
+        if ug_stud is None:
+            failed.append("Undergraduate profile details are missing.")
+        else:
+            if ug_opp["min_year"] is not None and (ug_stud["year_of_study"] is None or ug_stud["year_of_study"] < ug_opp["min_year"]):
+                failed.append(f"Minimum year of study is {ug_opp['min_year']}.")
+            if ug_opp["max_year"] is not None and (ug_stud["year_of_study"] is None or ug_stud["year_of_study"] > ug_opp["max_year"]):
+                failed.append(f"Maximum year of study is {ug_opp['max_year']}.")
+            if ug_opp["min_gpa"] is not None and float(ug_stud["gpa"]) < float(ug_opp["min_gpa"]):
+                failed.append(f"Minimum GPA is {float(ug_opp['min_gpa']):.2f}.")
+
+            accepted_majors = conn.execute(
+                """
+                SELECT m.major_id, m.name
+                FROM UG_OPPORTUNITY_MAJOR uom
+                JOIN MAJOR m ON m.major_id = uom.major_id
+                WHERE uom.opportunity_id = ?
+                ORDER BY m.name
+                """,
+                (opportunity_id,),
+            ).fetchall()
+            if accepted_majors and ug_stud["major_id"] not in {r["major_id"] for r in accepted_majors}:
+                major_names = ", ".join(r["name"] for r in accepted_majors)
+                failed.append(f"Accepted majors: {major_names}.")
+
+    return failed
+
+
+def _format_levels_label(hs_exists, ug_exists):
+    if hs_exists and ug_exists:
+        return "High school & Undergraduate"
+    if hs_exists:
+        return "High school"
+    if ug_exists:
+        return "Undergraduate"
+    return ""
+
+
+def get_recommended_opportunities(conn, student_id):
+    """Return up to 6 eligible, active, non-expired opportunities sharing >= 1 interest."""
+    today_str = db.local_today()
+    candidates = conn.execute(
+        """
+        SELECT
+            o.opportunity_id,
+            o.title,
+            o.description,
+            o.deadline,
+            c.name AS category_name,
+            COALESCE(p.org_name, 'Admin (' || u.username || ')') AS poster_name,
+            COUNT(DISTINCT si.interest_id) AS shared_interests
+        FROM OPPORTUNITY o
+        JOIN CATEGORY c ON c.category_id = o.category_id
+        JOIN APP_USER u ON u.user_id = o.posted_by
+        LEFT JOIN PROVIDER p ON p.user_id = o.posted_by
+        JOIN OPPORTUNITY_INTEREST oi ON oi.opportunity_id = o.opportunity_id
+        JOIN STUDENT_INTEREST si ON si.interest_id = oi.interest_id AND si.student_id = ?
+        WHERE o.status = 'active'
+          AND o.deadline >= ?
+        GROUP BY o.opportunity_id, o.title, o.description, o.deadline, c.name, poster_name
+        ORDER BY o.deadline ASC, shared_interests DESC, o.opportunity_id ASC
+        """,
+        (student_id, today_str),
+    ).fetchall()
+
+    recommended = []
+    for row in candidates:
+        if not get_failed_requirements(conn, student_id, row["opportunity_id"]):
+            recommended.append(dict(row))
+            if len(recommended) == 6:
+                break
+    return recommended
+
+
 @app.route("/opportunities")
 @role_required("student")
 def student_main():
-    if not is_student_onboarded(db.get_db(), g.user["user_id"]):
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    if not is_student_onboarded(conn, user_id):
         return redirect(url_for("onboarding"))
-    return render_template("placeholder.html", heading="Student Opportunities", message="Step 4 will implement the student main page.")
+
+    q = (request.args.get("q") or "").strip()
+    today_str = db.local_today()
+
+    recommended = get_recommended_opportunities(conn, user_id)
+
+    sql = """
+        SELECT
+            o.opportunity_id,
+            o.title,
+            o.description,
+            o.deadline,
+            c.name AS category_name,
+            COALESCE(p.org_name, 'Admin (' || u.username || ')') AS poster_name,
+            EXISTS(SELECT 1 FROM HS_OPPORTUNITY hs WHERE hs.opportunity_id = o.opportunity_id) AS has_hs,
+            EXISTS(SELECT 1 FROM UG_OPPORTUNITY ug WHERE ug.opportunity_id = o.opportunity_id) AS has_ug
+        FROM OPPORTUNITY o
+        JOIN CATEGORY c ON c.category_id = o.category_id
+        JOIN APP_USER u ON u.user_id = o.posted_by
+        LEFT JOIN PROVIDER p ON p.user_id = o.posted_by
+        WHERE o.status = 'active'
+          AND o.deadline >= ?
+    """
+    params = [today_str]
+    if q:
+        like_pat = f"%{q.lower()}%"
+        sql += " AND (LOWER(o.title) LIKE ? OR LOWER(o.description) LIKE ?)"
+        params.extend([like_pat, like_pat])
+
+    sql += " ORDER BY o.deadline ASC, o.opportunity_id ASC"
+    rows = conn.execute(sql, params).fetchall()
+
+    all_opportunities = []
+    for row in rows:
+        item = dict(row)
+        item["levels_label"] = _format_levels_label(row["has_hs"], row["has_ug"])
+        all_opportunities.append(item)
+
+    return render_template(
+        "student_main.html",
+        q=q,
+        recommended=recommended,
+        all_opportunities=all_opportunities,
+    )
+
+
+@app.route("/saved")
+@role_required("student")
+def saved_opportunities():
+    return render_template("placeholder.html", heading="Saved Opportunities", message="Step 5 will implement the Saved page.")
 
 
 @app.route("/provider")
