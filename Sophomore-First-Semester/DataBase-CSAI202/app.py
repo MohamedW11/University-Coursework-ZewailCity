@@ -1320,10 +1320,151 @@ def provider_dashboard():
     )
 
 
-@app.route("/admin")
+@app.route("/admin", methods=["GET", "POST"])
 @role_required("admin")
 def admin_dashboard():
-    return render_template("placeholder.html", heading="Admin Dashboard", message="Step 7 will implement the admin page.")
+    conn = db.get_db()
+    admin_id = g.user["user_id"]
+    admin_row = conn.execute(
+        "SELECT user_id, created_by FROM ADMIN WHERE user_id = ?",
+        (admin_id,),
+    ).fetchone()
+    if admin_row is None:
+        abort(403)
+
+    is_super_admin = admin_row["created_by"] is None
+    opp_form = {}
+    admin_form = {}
+
+    if request.method == "POST":
+        form_type = (request.form.get("form_type") or "").strip()
+
+        if form_type == "approve_provider":
+            try:
+                provider_id = int(request.form.get("provider_id", ""))
+            except ValueError:
+                flash("Invalid provider selection.", "error")
+                return redirect(url_for("admin_dashboard"))
+
+            cur = conn.execute(
+                """
+                UPDATE PROVIDER
+                SET approval_status = 'approved',
+                    decided_at = ?,
+                    rejection_reason = NULL,
+                    reviewed_by = ?
+                WHERE user_id = ? AND approval_status = 'pending'
+                """,
+                (db.local_now(), admin_id, provider_id),
+            )
+            conn.commit()
+            if cur.rowcount == 0:
+                flash("Pending provider not found.", "error")
+            else:
+                flash("Provider approved.", "success")
+            return redirect(url_for("admin_dashboard"))
+
+        if form_type == "reject_provider":
+            try:
+                provider_id = int(request.form.get("provider_id", ""))
+            except ValueError:
+                flash("Invalid provider selection.", "error")
+                return redirect(url_for("admin_dashboard"))
+
+            reason = (request.form.get("rejection_reason") or "").strip()
+            if not reason or len(reason) > 255:
+                flash("Rejection reason is required (max 255 characters).", "error")
+                return redirect(url_for("admin_dashboard"))
+
+            cur = conn.execute(
+                """
+                UPDATE PROVIDER
+                SET approval_status = 'rejected',
+                    decided_at = ?,
+                    rejection_reason = ?,
+                    reviewed_by = ?
+                WHERE user_id = ? AND approval_status = 'pending'
+                """,
+                (db.local_now(), reason, admin_id, provider_id),
+            )
+            conn.commit()
+            if cur.rowcount == 0:
+                flash("Pending provider not found.", "error")
+            else:
+                flash("Provider rejected.", "info")
+            return redirect(url_for("admin_dashboard"))
+
+        if form_type == "add_opportunity":
+            ok, error, opp_form = create_opportunity_from_form(conn, admin_id, request.form)
+            if ok:
+                flash("Opportunity published.", "success")
+                return redirect(url_for("admin_dashboard"))
+            flash(error, "error")
+
+        elif form_type == "add_admin":
+            if not is_super_admin:
+                abort(403)
+
+            username = (request.form.get("username") or "").strip()
+            email = (request.form.get("email") or "").strip()
+            password = request.form.get("password") or ""
+            admin_form = {"username": username, "email": email}
+
+            error = None
+            if not username or not email or not password:
+                error = "Username, email, and password are required."
+            elif len(username) > 50 or len(email) > 100:
+                error = "Username or email is too long."
+            elif conn.execute(
+                "SELECT 1 FROM APP_USER WHERE username = ? OR email = ?",
+                (username, email),
+            ).fetchone():
+                error = "Username or email is already registered."
+
+            if error is None:
+                try:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO APP_USER (username, email, password_hash, is_active)
+                        VALUES (?, ?, ?, 1)
+                        """,
+                        (username, email, generate_password_hash(password)),
+                    )
+                    new_admin_id = cur.lastrowid
+                    conn.execute(
+                        "INSERT INTO ADMIN (user_id, created_by) VALUES (?, ?)",
+                        (new_admin_id, admin_id),
+                    )
+                    conn.commit()
+                except sqlite3.IntegrityError:
+                    conn.rollback()
+                    error = "Could not create admin account."
+                else:
+                    flash(f"Admin '{username}' created.", "success")
+                    return redirect(url_for("admin_dashboard"))
+
+            flash(error, "error")
+        else:
+            flash("Unknown action.", "error")
+
+    pending_providers = conn.execute(
+        """
+        SELECT p.user_id, p.org_name, u.username, u.email
+        FROM PROVIDER p
+        JOIN APP_USER u ON u.user_id = p.user_id
+        WHERE p.approval_status = 'pending'
+        ORDER BY p.user_id ASC
+        """
+    ).fetchall()
+
+    ctx = _opportunity_form_context(conn, opp_form)
+    return render_template(
+        "admin.html",
+        is_super_admin=is_super_admin,
+        pending_providers=pending_providers,
+        admin_form=admin_form,
+        **ctx,
+    )
 
 
 if __name__ == "__main__":

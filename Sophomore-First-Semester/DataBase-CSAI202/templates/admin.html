@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Opportunity Access Platform{% endblock %}
+
+{% block content %}
+<div class="stack" style="gap:1.5rem;">
+  <div class="row-between">
+    <div>
+      <h1 style="margin:0;">Admin Dashboard</h1>
+      <p class="muted" style="margin:0.2rem 0 0;">Review pending providers, publish opportunities, and manage admins.</p>
+    </div>
+    <span class="badge">{{ 'Super Admin' if is_super_admin else 'Admin' }}</span>
+  </div>
+
+  <section class="card stack">
+    <h2 style="margin:0;">Pending providers ({{ pending_providers|length }})</h2>
+    {% if pending_providers %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Organization</th>
+              <th>Account</th>
+              <th>Approve</th>
+              <th>Reject</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in pending_providers %}
+              <tr>
+                <td><strong>{{ p['org_name'] }}</strong></td>
+                <td>
+                  <div>{{ p['username'] }}</div>
+                  <div class="muted">{{ p['email'] }}</div>
+                </td>
+                <td>
+                  <form method="post" action="{{ url_for('admin_dashboard') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="form_type" value="approve_provider" />
+                    <input type="hidden" name="provider_id" value="{{ p['user_id'] }}" />
+                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                  </form>
+                </td>
+                <td>
+                  <form method="post" action="{{ url_for('admin_dashboard') }}" class="stack" style="gap:0.4rem;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="form_type" value="reject_provider" />
+                    <input type="hidden" name="provider_id" value="{{ p['user_id'] }}" />
+                    <input type="text" name="rejection_reason" maxlength="255" placeholder="Rejection reason..." required />
+                    <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">No pending providers waiting for review.</p>
+    {% endif %}
+  </section>
+
+  <section class="card stack">
+    <h2 style="margin:0;">Add opportunity</h2>
+    {% set form_action = url_for('admin_dashboard') %}
+    {% set form_type_field = true %}
+    {% include "_add_opportunity_form.html" %}
+  </section>
+
+  {% if is_super_admin %}
+  <section class="card stack">
+    <h2 style="margin:0;">Add admin</h2>
+    <p class="muted" style="margin:0;">Only the seeded super admin can create additional admin accounts.</p>
+    <form method="post" action="{{ url_for('admin_dashboard') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="form_type" value="add_admin" />
+      <div class="form-row">
+        <div class="form-group">
+          <label for="admin_username">Username *</label>
+          <input id="admin_username" name="username" type="text" maxlength="50" value="{{ admin_form.get('username', '') }}" required />
+        </div>
+        <div class="form-group">
+          <label for="admin_email">Email *</label>
+          <input id="admin_email" name="email" type="email" maxlength="100" value="{{ admin_form.get('email', '') }}" required />
+        </div>
+        <div class="form-group">
+          <label for="admin_password">Password *</label>
+          <input id="admin_password" name="password" type="password" required />
+        </div>
+      </div>
+      <div>
+        <button type="submit" class="btn">Create admin</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
