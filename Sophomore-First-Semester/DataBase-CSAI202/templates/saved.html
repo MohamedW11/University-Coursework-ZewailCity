@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Saved Opportunities - Opportunity Access Platform{% endblock %}
+
+{% block nav_links %}
+<a href="{{ url_for('student_main') }}">Explore</a>
+<a href="{{ url_for('saved_opportunities') }}">Saved</a>
+{% endblock %}
+
+{% block content %}
+<div class="row-between" style="margin-bottom:1rem;">
+  <h1 style="margin:0;">Saved opportunities</h1>
+  <a href="{{ url_for('student_main') }}" class="btn btn-secondary btn-sm">Back to Explore</a>
+</div>
+
+{% if saved_opportunities %}
+  <div class="opp-grid">
+    {% for opp in saved_opportunities %}
+      <article class="opp-card" data-opportunity-id="{{ opp['opportunity_id'] }}" tabindex="0">
+        <div class="opp-meta">
+          <span class="badge">{{ opp['category_name'] }}</span>
+          {% if opp['is_expired'] %}
+            <span class="badge badge-expired">Expired</span>
+          {% endif %}
+          {% if opp['levels_label'] %}
+            <span>{{ opp['levels_label'] }}</span>
+          {% endif %}
+        </div>
+        <h3>{{ opp['title'] }}</h3>
+        <div class="opp-meta">
+          <span>By {{ opp['poster_name'] }}</span>
+          <span>&middot;</span>
+          <span>Deadline: {{ opp['deadline'] }}</span>
+        </div>
+        <p class="muted" style="margin:0;">{{ opp['description'][:120] }}{% if opp['description']|length > 120 %}...{% endif %}</p>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <p class="muted" style="margin:0;">You have no saved opportunities yet. Click any card on Explore to save it.</p>
+  </div>
+{% endif %}
+
+{% include "_side_panel.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

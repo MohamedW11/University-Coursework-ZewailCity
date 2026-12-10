@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Application Blocked - Opportunity Access Platform{% endblock %}
+
+{% block content %}
+<div class="card stack" style="max-width:600px;margin:0 auto;">
+  <h1 style="margin:0;">Cannot open application</h1>
+  <p style="margin:0;">{{ reason }}</p>
+  {% if failed_requirements %}
+    <div class="failed-box">
+      <strong>Failed requirements:</strong>
+      <ul class="req-list">
+        {% for item in failed_requirements %}
+          <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  <div>
+    <a href="{{ url_for('student_main') }}" class="btn btn-secondary">Back to opportunities</a>
+  </div>
+</div>
+{% endblock %}

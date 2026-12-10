@@ -79,4 +79,10 @@
     </div>
   {% endif %}
 </section>
+
+{% include "_side_panel.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

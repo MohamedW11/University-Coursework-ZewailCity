@@ -6,6 +6,7 @@ from flask import (
     abort,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -737,10 +738,293 @@ def student_main():
     )
 
 
+def _build_requirements_summary(conn, opp, hs_opp, ug_opp):
+    """Build a human-readable list of all configured requirements for the side panel."""
+    reqs = []
+    levels = _format_levels_label(hs_opp is not None, ug_opp is not None)
+    if levels:
+        reqs.append(f"Open to: {levels}")
+    if opp["gender_requirement"]:
+        reqs.append(f"Gender: {opp['gender_requirement']}")
+    if opp["nationality_requirement"]:
+        reqs.append(f"Nationality: {opp['nationality_requirement']}")
+
+    if hs_opp is not None:
+        hs_parts = []
+        if hs_opp["min_grade_level"] is not None or hs_opp["max_grade_level"] is not None:
+            lo = hs_opp["min_grade_level"] if hs_opp["min_grade_level"] is not None else 10
+            hi = hs_opp["max_grade_level"] if hs_opp["max_grade_level"] is not None else 12
+            hs_parts.append(f"grades {lo}-{hi}")
+        if hs_opp["min_score_percent"] is not None:
+            hs_parts.append(f"min score {float(hs_opp['min_score_percent']):g}%")
+        tracks = conn.execute(
+            """
+            SELECT t.name
+            FROM HS_OPPORTUNITY_TRACK hot
+            JOIN TRACK t ON t.track_id = hot.track_id
+            WHERE hot.opportunity_id = ?
+            ORDER BY t.name
+            """,
+            (opp["opportunity_id"],),
+        ).fetchall()
+        if tracks:
+            hs_parts.append("tracks: " + ", ".join(r["name"] for r in tracks))
+        if hs_parts:
+            reqs.append("High school: " + "; ".join(hs_parts))
+
+    if ug_opp is not None:
+        ug_parts = []
+        if ug_opp["min_year"] is not None or ug_opp["max_year"] is not None:
+            lo = ug_opp["min_year"] if ug_opp["min_year"] is not None else 1
+            hi = ug_opp["max_year"] if ug_opp["max_year"] is not None else 5
+            ug_parts.append(f"years {lo}-{hi}")
+        if ug_opp["min_gpa"] is not None:
+            ug_parts.append(f"min GPA {float(ug_opp['min_gpa']):.2f}")
+        majors = conn.execute(
+            """
+            SELECT m.name
+            FROM UG_OPPORTUNITY_MAJOR uom
+            JOIN MAJOR m ON m.major_id = uom.major_id
+            WHERE uom.opportunity_id = ?
+            ORDER BY m.name
+            """,
+            (opp["opportunity_id"],),
+        ).fetchall()
+        if majors:
+            ug_parts.append("majors: " + ", ".join(r["name"] for r in majors))
+        if ug_parts:
+            reqs.append("Undergraduate: " + "; ".join(ug_parts))
+
+    return reqs
+
+
+@app.route("/opportunities/<int:opportunity_id>/panel", methods=["POST"])
+@role_required("student")
+def opportunity_panel(opportunity_id):
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    if not is_student_onboarded(conn, user_id):
+        abort(403)
+
+    opp = conn.execute(
+        """
+        SELECT
+            o.opportunity_id,
+            o.title,
+            o.description,
+            o.deadline,
+            o.status,
+            o.gender_requirement,
+            o.nationality_requirement,
+            c.name AS category_name,
+            COALESCE(p.org_name, 'Admin (' || u.username || ')') AS poster_name
+        FROM OPPORTUNITY o
+        JOIN CATEGORY c ON c.category_id = o.category_id
+        JOIN APP_USER u ON u.user_id = o.posted_by
+        LEFT JOIN PROVIDER p ON p.user_id = o.posted_by
+        WHERE o.opportunity_id = ?
+        """,
+        (opportunity_id,),
+    ).fetchone()
+    if opp is None:
+        abort(404)
+
+    conn.execute(
+        """
+        INSERT INTO OPPORTUNITY_VIEW (viewed_at, student_id, opportunity_id)
+        VALUES (?, ?, ?)
+        """,
+        (db.local_now(), user_id, opportunity_id),
+    )
+    conn.commit()
+
+    hs_opp = conn.execute(
+        "SELECT min_grade_level, max_grade_level, min_score_percent FROM HS_OPPORTUNITY WHERE opportunity_id = ?",
+        (opportunity_id,),
+    ).fetchone()
+    ug_opp = conn.execute(
+        "SELECT min_year, max_year, min_gpa FROM UG_OPPORTUNITY WHERE opportunity_id = ?",
+        (opportunity_id,),
+    ).fetchone()
+    interests = [
+        r["name"]
+        for r in conn.execute(
+            """
+            SELECT i.name
+            FROM OPPORTUNITY_INTEREST oi
+            JOIN INTEREST i ON i.interest_id = oi.interest_id
+            WHERE oi.opportunity_id = ?
+            ORDER BY i.name
+            """,
+            (opportunity_id,),
+        ).fetchall()
+    ]
+    is_saved = (
+        conn.execute(
+            "SELECT 1 FROM SAVED_OPPORTUNITY WHERE student_id = ? AND opportunity_id = ?",
+            (user_id, opportunity_id),
+        ).fetchone()
+        is not None
+    )
+    failed = get_failed_requirements(conn, user_id, opportunity_id)
+    is_expired = opp["deadline"] < db.local_today()
+
+    return jsonify(
+        {
+            "opportunity_id": opp["opportunity_id"],
+            "title": opp["title"],
+            "poster": opp["poster_name"],
+            "category": opp["category_name"],
+            "description": opp["description"],
+            "deadline": opp["deadline"],
+            "status": opp["status"],
+            "is_expired": is_expired,
+            "interests": interests,
+            "requirements": _build_requirements_summary(conn, opp, hs_opp, ug_opp),
+            "is_saved": is_saved,
+            "eligible": len(failed) == 0,
+            "failed_requirements": failed,
+            "apply_path": url_for("apply_opportunity", opportunity_id=opportunity_id),
+        }
+    )
+
+
+@app.route("/opportunities/<int:opportunity_id>/save", methods=["POST"])
+@role_required("student")
+def toggle_save_opportunity(opportunity_id):
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    if not is_student_onboarded(conn, user_id):
+        abort(403)
+
+    exists = conn.execute(
+        "SELECT 1 FROM OPPORTUNITY WHERE opportunity_id = ?",
+        (opportunity_id,),
+    ).fetchone()
+    if exists is None:
+        abort(404)
+
+    existing_save = conn.execute(
+        "SELECT 1 FROM SAVED_OPPORTUNITY WHERE student_id = ? AND opportunity_id = ?",
+        (user_id, opportunity_id),
+    ).fetchone()
+    if existing_save:
+        conn.execute(
+            "DELETE FROM SAVED_OPPORTUNITY WHERE student_id = ? AND opportunity_id = ?",
+            (user_id, opportunity_id),
+        )
+        saved = False
+    else:
+        conn.execute(
+            "INSERT INTO SAVED_OPPORTUNITY (student_id, opportunity_id) VALUES (?, ?)",
+            (user_id, opportunity_id),
+        )
+        saved = True
+    conn.commit()
+    return jsonify({"saved": saved})
+
+
+@app.route("/opportunities/<int:opportunity_id>/apply")
+@role_required("student")
+def apply_opportunity(opportunity_id):
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    if not is_student_onboarded(conn, user_id):
+        return redirect(url_for("onboarding"))
+
+    opp = conn.execute(
+        """
+        SELECT opportunity_id, application_url, deadline, status
+        FROM OPPORTUNITY
+        WHERE opportunity_id = ?
+        """,
+        (opportunity_id,),
+    ).fetchone()
+    if opp is None:
+        abort(404)
+
+    if opp["status"] != "active":
+        return (
+            render_template(
+                "blocked.html",
+                reason="This opportunity is not active.",
+                failed_requirements=[],
+            ),
+            403,
+        )
+
+    if opp["deadline"] < db.local_today():
+        return (
+            render_template(
+                "blocked.html",
+                reason="This opportunity has expired.",
+                failed_requirements=[],
+            ),
+            403,
+        )
+
+    failed = get_failed_requirements(conn, user_id, opportunity_id)
+    if failed:
+        return (
+            render_template(
+                "blocked.html",
+                reason="You do not meet the eligibility requirements for this opportunity.",
+                failed_requirements=failed,
+            ),
+            403,
+        )
+
+    conn.execute(
+        """
+        INSERT INTO LINK_VISIT (visited_at, student_id, opportunity_id)
+        VALUES (?, ?, ?)
+        """,
+        (db.local_now(), user_id, opportunity_id),
+    )
+    conn.commit()
+    return redirect(opp["application_url"])
+
+
 @app.route("/saved")
 @role_required("student")
 def saved_opportunities():
-    return render_template("placeholder.html", heading="Saved Opportunities", message="Step 5 will implement the Saved page.")
+    conn = db.get_db()
+    user_id = g.user["user_id"]
+    if not is_student_onboarded(conn, user_id):
+        return redirect(url_for("onboarding"))
+
+    today_str = db.local_today()
+    rows = conn.execute(
+        """
+        SELECT
+            o.opportunity_id,
+            o.title,
+            o.description,
+            o.deadline,
+            o.status,
+            c.name AS category_name,
+            COALESCE(p.org_name, 'Admin (' || u.username || ')') AS poster_name,
+            EXISTS(SELECT 1 FROM HS_OPPORTUNITY hs WHERE hs.opportunity_id = o.opportunity_id) AS has_hs,
+            EXISTS(SELECT 1 FROM UG_OPPORTUNITY ug WHERE ug.opportunity_id = o.opportunity_id) AS has_ug
+        FROM SAVED_OPPORTUNITY s
+        JOIN OPPORTUNITY o ON o.opportunity_id = s.opportunity_id
+        JOIN CATEGORY c ON c.category_id = o.category_id
+        JOIN APP_USER u ON u.user_id = o.posted_by
+        LEFT JOIN PROVIDER p ON p.user_id = o.posted_by
+        WHERE s.student_id = ?
+        ORDER BY (o.deadline < ?) ASC, o.deadline ASC, o.opportunity_id ASC
+        """,
+        (user_id, today_str),
+    ).fetchall()
+
+    saved_list = []
+    for row in rows:
+        item = dict(row)
+        item["is_expired"] = row["deadline"] < today_str
+        item["levels_label"] = _format_levels_label(row["has_hs"], row["has_ug"])
+        saved_list.append(item)
+
+    return render_template("saved.html", saved_opportunities=saved_list)
 
 
 @app.route("/provider")
