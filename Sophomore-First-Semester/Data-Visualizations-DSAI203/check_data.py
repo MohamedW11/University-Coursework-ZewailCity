@@ -1,15 +1,4 @@
-"""
-check_data.py — Data integrity and business-rule verification suite.
-
-Asserts:
-1. Mass-balance invariant per batch:
-   received - sold - completed donations - wasted == quantity_on_hand (tol 0.01)
-2. No negative quantities anywhere.
-3. No expiry_date before received_date.
-4. No sale after a batch's expiry_date.
-5. No unexpired-rule violations: no batch with quantity_on_hand > 0 and expiry_date < '2026-11-30'.
-6. Reports overall and per-branch waste rates (targeting ~4-10% overall, ~3-15% per branch).
-"""
+# Data integrity test script for data/foodwaste.db
 
 import os
 import sqlite3
@@ -20,17 +9,16 @@ DB_PATH = os.path.join(BASE_DIR, "data", "foodwaste.db")
 AS_OF_DATE = "2026-11-30"
 
 
-def run_checks() -> None:
-    """Execute all SQL integrity assertions and print diagnostic summary."""
+def run_checks():
     if not os.path.exists(DB_PATH):
-        print(f"ERROR: Database not found at {DB_PATH}. Run seed.py first.")
+        print("ERROR: Database not found at " + DB_PATH + ". Run seed.py first.")
         sys.exit(1)
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
 
-    # 1. Mass balance check for every single batch
+    # 1. Check mass balance for every batch (received = sold + donated + wasted + on_hand)
     balance_violations = conn.execute(
         """
         WITH sold AS (
@@ -45,11 +33,6 @@ def run_checks() -> None:
         )
         SELECT
             ib.batch_id,
-            ib.quantity_received,
-            COALESCE(s.qty, 0) AS sold_qty,
-            COALESCE(d.qty, 0) AS donated_qty,
-            COALESCE(w.qty, 0) AS wasted_qty,
-            ib.quantity_on_hand,
             ABS(
                 ib.quantity_received
                 - COALESCE(s.qty, 0)
@@ -64,21 +47,21 @@ def run_checks() -> None:
         WHERE diff > 0.01
         """
     ).fetchall()
-    assert len(balance_violations) == 0, f"Mass-balance violations found: {[dict(r) for r in balance_violations[:5]]}"
+    assert len(balance_violations) == 0, "Mass-balance violations found!"
 
-    # 2. No negative stock or negative quantities
+    # 2. Check no negative quantities
     neg_stock = conn.execute(
         "SELECT COUNT(*) FROM inventory_batches WHERE quantity_on_hand < 0 OR quantity_received < 0"
     ).fetchone()[0]
-    assert neg_stock == 0, f"Found {neg_stock} negative stock rows"
+    assert neg_stock == 0, "Found negative stock rows"
 
-    # 3. No expiry before receipt
+    # 3. Check expiry_date is not before received_date
     bad_dates = conn.execute(
         "SELECT COUNT(*) FROM inventory_batches WHERE expiry_date < received_date"
     ).fetchone()[0]
-    assert bad_dates == 0, f"Found {bad_dates} batches with expiry_date < received_date"
+    assert bad_dates == 0, "Found batches with expiry_date before received_date"
 
-    # 4. No sale after expiry
+    # 4. Check no sales occurred after batch expiry
     late_sales = conn.execute(
         """
         SELECT COUNT(*)
@@ -87,20 +70,16 @@ def run_checks() -> None:
         WHERE s.sale_date > ib.expiry_date
         """
     ).fetchone()[0]
-    assert late_sales == 0, f"Found {late_sales} sales recorded after batch expiry_date"
+    assert late_sales == 0, "Found sales recorded after batch expiry_date"
 
-    # 5. No batch with stock left and expiry_date before AS_OF_DATE
+    # 5. Check no already-expired batch still has stock on hand
     unexpired_violations = conn.execute(
-        """
-        SELECT COUNT(*)
-        FROM inventory_batches
-        WHERE quantity_on_hand > 0 AND expiry_date < ?
-        """,
+        "SELECT COUNT(*) FROM inventory_batches WHERE quantity_on_hand > 0 AND expiry_date < ?",
         (AS_OF_DATE,),
     ).fetchone()[0]
-    assert unexpired_violations == 0, f"Found {unexpired_violations} expired batches still holding stock before {AS_OF_DATE}"
+    assert unexpired_violations == 0, "Found expired batches still holding stock"
 
-    # 6. Check table counts and waste rate metrics (UI window 2026-09-01 to 2026-11-30)
+    # 6. Print overall, per-branch, and per-category waste rates
     batch_count = conn.execute("SELECT COUNT(*) FROM inventory_batches").fetchone()[0]
     overall = conn.execute(
         """
@@ -110,16 +89,28 @@ def run_checks() -> None:
             (SELECT COALESCE(SUM(quantity), 0) FROM waste_records WHERE waste_date BETWEEN '2026-09-01' AND '2026-11-30') AS wasted
         """
     ).fetchone()
+
     denom = overall["sold"] + overall["donated"] + overall["wasted"]
-    overall_rate = (overall["wasted"] / denom * 100.0) if denom > 0 else 0.0
+    if denom > 0:
+        overall_rate = (overall["wasted"] / denom) * 100.0
+    else:
+        overall_rate = 0.0
 
-    print(f"[PASS] All 5 SQL integrity assertions passed across {batch_count} batches.")
-    print(f"UI Window (2026-09-01..2026-11-30) Overall Waste Rate: {overall_rate:.2f}% "
-          f"(sold={overall['sold']:.1f} kg, donated={overall['donated']:.1f} kg, wasted={overall['wasted']:.1f} kg)")
+    print("[PASS] All 5 SQL integrity assertions passed across " + str(batch_count) + " batches.")
+    print(
+        "UI Window (2026-09-01..2026-11-30) Overall Waste Rate: "
+        + format(overall_rate, ".2f")
+        + "% (sold="
+        + format(overall["sold"], ".1f")
+        + " kg, donated="
+        + format(overall["donated"], ".1f")
+        + " kg, wasted="
+        + format(overall["wasted"], ".1f")
+        + " kg)"
+    )
 
-    assert 4.0 <= overall_rate <= 10.0, f"Overall waste rate {overall_rate:.2f}% is outside target 4-10% range!"
+    assert 4.0 <= overall_rate <= 10.0, "Overall waste rate is outside 4-10% range!"
 
-    # Per-branch breakdown
     branch_rows = conn.execute(
         """
         SELECT
@@ -138,11 +129,13 @@ def run_checks() -> None:
     print("\nBranch Waste Rates:")
     for row in branch_rows:
         b_denom = row["sold"] + row["donated"] + row["wasted"]
-        b_rate = (row["wasted"] / b_denom * 100.0) if b_denom > 0 else 0.0
-        print(f"  - {row['branch_name']:24s}: {b_rate:5.2f}% (wasted={row['wasted']:7.1f} kg)")
-        assert 2.0 <= b_rate <= 16.0, f"Branch {row['branch_name']} rate {b_rate:.2f}% out of expected 3-15% band"
+        if b_denom > 0:
+            b_rate = (row["wasted"] / b_denom) * 100.0
+        else:
+            b_rate = 0.0
+        print("  - " + row["branch_name"].ljust(24) + ": " + format(b_rate, "5.2f") + "% (wasted=" + format(row["wasted"], "7.1f") + " kg)")
+        assert 2.0 <= b_rate <= 16.0, "Branch rate out of expected range"
 
-    # Per-category breakdown
     cat_rows = conn.execute(
         """
         SELECT
@@ -167,8 +160,11 @@ def run_checks() -> None:
     print("\nCategory Waste Rates:")
     for row in cat_rows:
         c_denom = row["sold"] + row["donated"] + row["wasted"]
-        c_rate = (row["wasted"] / c_denom * 100.0) if c_denom > 0 else 0.0
-        print(f"  - {row['category_name']:24s}: {c_rate:5.2f}% (wasted={row['wasted']:7.1f} kg)")
+        if c_denom > 0:
+            c_rate = (row["wasted"] / c_denom) * 100.0
+        else:
+            c_rate = 0.0
+        print("  - " + row["category_name"].ljust(24) + ": " + format(c_rate, "5.2f") + "% (wasted=" + format(row["wasted"], "7.1f") + " kg)")
 
     conn.close()
 

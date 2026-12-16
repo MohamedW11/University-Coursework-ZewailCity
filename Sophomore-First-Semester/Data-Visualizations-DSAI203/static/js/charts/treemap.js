@@ -1,9 +1,14 @@
+// Chart 2: Waste by Category and Product (hierarchical treemap with drill-down)
 window.FWCharts = window.FWCharts || {};
 
 window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
   const colors = window.FWColors;
   const isCost = options.metric === "cost";
-  const unitLabel = isCost ? "USD" : "kg";
+
+  let unitLabel = "kg";
+  if (isCost) {
+    unitLabel = "USD";
+  }
 
   const categoryColors = {
     "Bakery": colors.coral,
@@ -14,19 +19,35 @@ window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
     "Beverages": colors.turquoise,
   };
 
-  const coloredChildren = (payload.children || []).map((cat) => ({
-    name: cat.name,
-    nodeSettings: {
-      fill: am5.color(categoryColors[cat.name] || colors.forest),
-    },
-    children: (cat.children || []).map((prod) => ({
-      name: prod.name,
-      value: prod.value,
+  // Apply category colors to each category and its child products
+  const rawCategories = payload.children || [];
+  const coloredChildren = [];
+
+  for (let i = 0; i < rawCategories.length; i++) {
+    const cat = rawCategories[i];
+    const catColor = categoryColors[cat.name] || colors.forest;
+    const rawProds = cat.children || [];
+    const prodList = [];
+
+    for (let j = 0; j < rawProds.length; j++) {
+      const prod = rawProds[j];
+      prodList.push({
+        name: prod.name,
+        value: prod.value,
+        nodeSettings: {
+          fill: am5.color(catColor),
+        },
+      });
+    }
+
+    coloredChildren.push({
+      name: cat.name,
       nodeSettings: {
-        fill: am5.color(categoryColors[cat.name] || colors.forest),
+        fill: am5.color(catColor),
       },
-    })),
-  }));
+      children: prodList,
+    });
+  }
 
   const root = window.FWCreateRoot("treemap", containerId, "Waste by Category and Product");
 
@@ -53,6 +74,7 @@ window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
     })
   );
 
+  // Look up category color from the node or its parent
   function resolveNodeColor(dataItem) {
     let cur = dataItem;
     while (cur) {
@@ -65,16 +87,22 @@ window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
     return am5.color(colors.forest);
   }
 
+  let tooltipStr = "{category}: {value.formatNumber('#,##0.0')} kg";
+  if (isCost) {
+    tooltipStr = "{category}: ${value.formatNumber('#,##0.00')}";
+  }
+
   series.rectangles.template.setAll({
     stroke: am5.color("#FFFFFF"),
     strokeWidth: 1.5,
-    tooltipText: isCost
-      ? "{category}: ${value.formatNumber('#,##0.00')}"
-      : "{category}: {value.formatNumber('#,##0.0')} kg",
+    tooltipText: tooltipStr,
   });
 
-  series.rectangles.template.adapters.add("fill", (fill, target) => {
-    return target.dataItem ? resolveNodeColor(target.dataItem) : fill;
+  series.rectangles.template.adapters.add("fill", function (fill, target) {
+    if (target.dataItem) {
+      return resolveNodeColor(target.dataItem);
+    }
+    return fill;
   });
 
   series.labels.template.setAll({
@@ -85,7 +113,8 @@ window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
     textAlign: "center",
   });
 
-  series.labels.template.adapters.add("visible", (visible, target) => {
+  // Hide labels inside tiny tiles so text does not overflow
+  series.labels.template.adapters.add("visible", function (visible, target) {
     const di = target.dataItem;
     const rect = di && di.get("rectangle");
     if (rect && (rect.height() < 34 || rect.width() < 48)) {
@@ -94,6 +123,7 @@ window.FWCharts.renderTreemapChart = function (containerId, payload, options) {
     return visible;
   });
 
+  // Breadcrumb bar to navigate back after clicking into a category
   const breadcrumbs = container.children.unshift(
     am5hierarchy.BreadcrumbBar.new(root, {
       series: series,

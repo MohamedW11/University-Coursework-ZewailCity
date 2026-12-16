@@ -1,3 +1,4 @@
+// Chart 3: Where Does the Food Go? (Sankey flow diagram in kg)
 window.FWCharts = window.FWCharts || {};
 
 window.FWCharts.renderSankeyChart = function (containerId, payload) {
@@ -30,19 +31,24 @@ window.FWCharts.renderSankeyChart = function (containerId, payload) {
     })
   );
 
-  const seenNodes = new Set();
+  // Assign a color to each unique stage node
+  const seenNodes = {};
   const nodeData = [];
-  links.forEach((lnk) => {
-    [lnk.from, lnk.to].forEach((nodeId) => {
-      if (!seenNodes.has(nodeId)) {
-        seenNodes.add(nodeId);
+
+  for (let i = 0; i < links.length; i++) {
+    const pair = [links[i].from, links[i].to];
+    for (let j = 0; j < pair.length; j++) {
+      const nodeId = pair[j];
+      if (!seenNodes[nodeId]) {
+        seenNodes[nodeId] = true;
+        const nodeColor = nodeColorMap[nodeId] || colors.slate;
         nodeData.push({
           id: nodeId,
-          fill: am5.color(nodeColorMap[nodeId] || colors.slate),
+          fill: am5.color(nodeColor),
         });
       }
-    });
-  });
+    }
+  }
 
   series.nodes.rectangles.template.setAll({
     fillOpacity: 0.95,

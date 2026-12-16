@@ -1,28 +1,48 @@
+// Chart 1: Waste Over Time (line chart with optional moving average)
 window.FWCharts = window.FWCharts || {};
 
 window.FWCharts.renderTrendChart = function (containerId, payload, options) {
   const colors = window.FWColors;
   const isCost = options.metric === "cost";
-  const unitLabel = isCost ? "USD" : "kg";
-  const gran = payload.granularity === "week" ? "week" : "day";
-  const maWindow = gran === "week" ? 4 : 7;
-  const maLabel = gran === "week" ? "4-Week Moving Avg" : "7-Day Moving Avg";
 
+  let unitLabel = "kg";
+  if (isCost) {
+    unitLabel = "USD";
+  }
+
+  let gran = "day";
+  let maWindow = 7;
+  let maLabel = "7-Day Moving Avg";
+  if (payload.granularity === "week") {
+    gran = "week";
+    maWindow = 4;
+    maLabel = "4-Week Moving Avg";
+  }
+
+  // Build chart data and compute rolling moving average
   const raw = payload.data || [];
-  const chartData = raw.map((item, idx) => {
-    const startIdx = Math.max(0, idx - maWindow + 1);
-    let sum = 0;
-    for (let j = startIdx; j <= idx; j++) {
-      sum += raw[j].value;
+  const chartData = [];
+  for (let i = 0; i < raw.length; i++) {
+    let startIdx = i - maWindow + 1;
+    if (startIdx < 0) {
+      startIdx = 0;
     }
-    const maVal = Number((sum / (idx - startIdx + 1)).toFixed(2));
-    return {
-      date: new Date(item.date + "T00:00:00").getTime(),
-      dateStr: item.date,
-      value: item.value,
+
+    let sum = 0;
+    let count = 0;
+    for (let j = startIdx; j <= i; j++) {
+      sum = sum + raw[j].value;
+      count = count + 1;
+    }
+
+    const maVal = Number((sum / count).toFixed(2));
+    chartData.push({
+      date: new Date(raw[i].date + "T00:00:00").getTime(),
+      dateStr: raw[i].date,
+      value: raw[i].value,
       movingAvg: maVal,
-    };
-  });
+    });
+  }
 
   const root = window.FWCreateRoot("trend", containerId, "Waste Over Time");
 
@@ -36,6 +56,7 @@ window.FWCharts.renderTrendChart = function (containerId, payload, options) {
     })
   );
 
+  // Date X-Axis
   const xAxis = chart.xAxes.push(
     am5xy.DateAxis.new(root, {
       baseInterval: { timeUnit: gran, count: 1 },
@@ -43,6 +64,12 @@ window.FWCharts.renderTrendChart = function (containerId, payload, options) {
       tooltip: am5.Tooltip.new(root, {}),
     })
   );
+
+  // Numeric Y-Axis
+  let yTitle = "Waste Quantity (kg)";
+  if (isCost) {
+    yTitle = "Waste Cost (USD)";
+  }
 
   const yAxis = chart.yAxes.push(
     am5xy.ValueAxis.new(root, {
@@ -52,7 +79,7 @@ window.FWCharts.renderTrendChart = function (containerId, payload, options) {
   );
   yAxis.children.unshift(
     am5.Label.new(root, {
-      text: isCost ? "Waste Cost (USD)" : "Waste Quantity (kg)",
+      text: yTitle,
       rotation: -90,
       y: am5.p50,
       centerX: am5.p50,
@@ -61,9 +88,10 @@ window.FWCharts.renderTrendChart = function (containerId, payload, options) {
     })
   );
 
+  // Main coral waste line
   const valueSeries = chart.series.push(
     am5xy.LineSeries.new(root, {
-      name: `Waste (${unitLabel})`,
+      name: "Waste (" + unitLabel + ")",
       xAxis: xAxis,
       yAxis: yAxis,
       valueYField: "value",
@@ -76,16 +104,23 @@ window.FWCharts.renderTrendChart = function (containerId, payload, options) {
     })
   );
   valueSeries.strokes.template.setAll({ strokeWidth: 2.5 });
-  valueSeries.bullets.push(() =>
-    am5.Bullet.new(root, {
+
+  let bulletRadius = 2.5;
+  if (gran === "week") {
+    bulletRadius = 4;
+  }
+
+  valueSeries.bullets.push(function () {
+    return am5.Bullet.new(root, {
       sprite: am5.Circle.new(root, {
-        radius: gran === "week" ? 4 : 2.5,
+        radius: bulletRadius,
         fill: am5.color(colors.coral),
       }),
-    })
-  );
+    });
+  });
   valueSeries.data.setAll(chartData);
 
+  // Optional dashed moving average line
   if (options.showMovingAvg) {
     const maSeries = chart.series.push(
       am5xy.LineSeries.new(root, {

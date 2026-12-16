@@ -1,32 +1,19 @@
-"""
-seed.py — Deterministic simulation and database populator for Food Waste Intelligence.
-
-Creates data/foodwaste.db using schema.sql, simulates daily inventory receipts,
-FEFO (First-Expired, First-Out) sales, charity donations, and waste events from
-2026-08-15 (warm-up) through 2026-11-30 (as-of date), inserts all records in a
-single SQLite transaction, and logs the import in data_import_log.
-
-Fixed random seed: 42.
-"""
+# Deterministic data generator that creates and fills data/foodwaste.db
 
 import os
 import random
 import sqlite3
 from datetime import date, datetime, timedelta
 
-# Paths relative to the project root
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_PATH = os.path.join(BASE_DIR, "schema.sql")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "foodwaste.db")
 
-# Simulation date boundaries (inclusive)
 SIM_START = date(2026, 8, 15)
 AS_OF_DATE = date(2026, 11, 30)
 
-# Branch catalog: 8 branches across Egypt, Saudi Arabia, and UAE.
-# Each branch has an over-ordering multiplier and demand scale so waste rates
-# naturally vary between ~3% and ~15% across locations.
+# 8 retail branches across Egypt, Saudi Arabia, and UAE
 BRANCHES = [
     {
         "name": "Cairo - Nasr City",
@@ -110,15 +97,13 @@ BRANCHES = [
     },
 ]
 
-# Country-specific charity donation partners
 PARTNERS_BY_COUNTRY = {
     "Egypt": ["Egyptian Food Bank", "Resala Charity", "Misr El Kheir"],
     "Saudi Arabia": ["Etaam Food Bank", "Saudi Food Bank", "Tarahum Charity"],
     "UAE": ["UAE Food Bank", "Emirates Red Crescent", "Beit Al Khair"],
 }
 
-# 6 categories with 5 realistic products each (30 SKUs total)
-# Tuple: (product_name, shelf_life_days, base_daily_demand_kg, unit_cost_usd, selling_price_usd)
+# (product_name, shelf_life_days, base_daily_demand_kg, unit_cost_usd, selling_price_usd)
 CATALOG = {
     "Fruits and Vegetables": [
         ("Roma Tomatoes", 6, 18.0, 1.80, 2.50),
@@ -164,19 +149,23 @@ CATALOG = {
     ],
 }
 
-# Category-level ordering & spoilage profiles so Bakery and Produce drive higher waste
 CATEGORY_PROFILE = {
     "Fruits and Vegetables": {"cycle_days": 4.6, "reorder_days": 2.2, "over_bias": 1.22, "daily_spoil_prob": 0.12},
-    "Dairy":                 {"cycle_days": 7.8, "reorder_days": 3.6, "over_bias": 1.08, "daily_spoil_prob": 0.045},
-    "Bakery":                {"cycle_days": 2.6, "reorder_days": 1.25, "over_bias": 1.30, "daily_spoil_prob": 0.11},
-    "Meat and Seafood":      {"cycle_days": 3.7, "reorder_days": 1.7, "over_bias": 1.12, "daily_spoil_prob": 0.07},
-    "Packaged and Frozen":   {"cycle_days": 24.0, "reorder_days": 7.0, "over_bias": 0.96, "daily_spoil_prob": 0.018},
-    "Beverages":             {"cycle_days": 28.0, "reorder_days": 8.0, "over_bias": 0.96, "daily_spoil_prob": 0.014},
+    "Dairy": {"cycle_days": 7.8, "reorder_days": 3.6, "over_bias": 1.08, "daily_spoil_prob": 0.045},
+    "Bakery": {"cycle_days": 2.6, "reorder_days": 1.25, "over_bias": 1.30, "daily_spoil_prob": 0.11},
+    "Meat and Seafood": {"cycle_days": 3.7, "reorder_days": 1.7, "over_bias": 1.12, "daily_spoil_prob": 0.07},
+    "Packaged and Frozen": {"cycle_days": 24.0, "reorder_days": 7.0, "over_bias": 0.96, "daily_spoil_prob": 0.018},
+    "Beverages": {"cycle_days": 28.0, "reorder_days": 8.0, "over_bias": 0.96, "daily_spoil_prob": 0.014},
 }
 
 
-def simulate_and_seed() -> None:
-    """Run the full deterministic simulation and write data/foodwaste.db."""
+def batch_sort_key(batch):
+    # Sort batches by earliest expiry date first (FEFO)
+    return (batch["expiry_date"], batch["batch_id"])
+
+
+def simulate_and_seed():
+    # Run the daily simulation with fixed seed 42 and save to SQLite
     rng = random.Random(42)
 
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -190,7 +179,6 @@ def simulate_and_seed() -> None:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.executescript(schema_sql)
 
-    # In-memory collections to bulk insert inside a single transaction
     branch_rows = []
     category_rows = []
     product_rows = []
@@ -199,11 +187,12 @@ def simulate_and_seed() -> None:
     donation_rows = []
     waste_rows = []
 
-    # Assign explicit integer IDs so all foreign keys are known in memory
     branch_meta = {}
-    for b_id, b in enumerate(BRANCHES, start=1):
+    b_id = 1
+    for b in BRANCHES:
         branch_rows.append((b_id, b["name"], b["city"], b["country"], b["lat"], b["lon"]))
         branch_meta[b_id] = b
+        b_id = b_id + 1
 
     product_meta = {}
     cat_id_counter = 1
@@ -211,8 +200,15 @@ def simulate_and_seed() -> None:
     for cat_name, items in CATALOG.items():
         cat_id = cat_id_counter
         category_rows.append((cat_id, cat_name))
-        cat_id_counter += 1
-        for prod_name, shelf_life, base_demand, unit_cost, sell_price in items:
+        cat_id_counter = cat_id_counter + 1
+
+        for item in items:
+            prod_name = item[0]
+            shelf_life = item[1]
+            base_demand = item[2]
+            unit_cost = item[3]
+            sell_price = item[4]
+
             product_rows.append((prod_id_counter, prod_name, cat_id, shelf_life))
             product_meta[prod_id_counter] = {
                 "name": prod_name,
@@ -222,19 +218,27 @@ def simulate_and_seed() -> None:
                 "unit_cost": unit_cost,
                 "sell_price": sell_price,
             }
-            prod_id_counter += 1
+            prod_id_counter = prod_id_counter + 1
 
-    # Active batches tracked per (branch_id, product_id)
-    # Each batch dict holds live on_hand and metadata until simulation ends
-    active_batches = {(b_id, p_id): [] for b_id in branch_meta for p_id in product_meta}
+    # Store active batches per (branch_id, product_id)
+    active_batches = {}
+    for b_id in branch_meta:
+        for p_id in product_meta:
+            active_batches[(b_id, p_id)] = []
+
     batch_id_counter = 1
-
     current_date = SIM_START
+
     while current_date <= AS_OF_DATE:
         date_str = current_date.isoformat()
-        # Thursday (3), Friday (4), Saturday (5) have higher retail demand in MENA
-        is_weekend = current_date.weekday() in (3, 4, 5)
-        weekend_mult = 1.32 if is_weekend else 0.88
+
+        # Higher shopping demand on Thursday (3), Friday (4), Saturday (5)
+        if current_date.weekday() in (3, 4, 5):
+            is_weekend = True
+            weekend_mult = 1.32
+        else:
+            is_weekend = False
+            weekend_mult = 0.88
 
         for b_id, b in branch_meta.items():
             partners = PARTNERS_BY_COUNTRY[b["country"]]
@@ -242,7 +246,7 @@ def simulate_and_seed() -> None:
                 cat_prof = CATEGORY_PROFILE[p["category"]]
                 batches = active_batches[(b_id, p_id)]
 
-                # Step 6: Expire any batch whose expiry_date is strictly before today
+                # 1. Record expired batches and clear their remaining stock
                 for batch in batches:
                     if batch["on_hand"] > 0 and current_date > batch["expiry_date"]:
                         qty_expired = round(batch["on_hand"], 2)
@@ -250,16 +254,24 @@ def simulate_and_seed() -> None:
                             waste_rows.append((batch["batch_id"], date_str, qty_expired, "expired"))
                         batch["on_hand"] = 0.0
 
-                # Prune exhausted batches from active list for speed
-                batches[:] = [bt for bt in batches if bt["on_hand"] > 0.0]
+                # Keep only batches with remaining stock
+                still_active = []
+                for bt in batches:
+                    if bt["on_hand"] > 0.0:
+                        still_active.append(bt)
+                active_batches[(b_id, p_id)] = still_active
+                batches = still_active
 
-                # Step 1: Reorder when stock falls below reorder point
-                total_on_hand = round(sum(bt["on_hand"] for bt in batches), 2)
+                # 2. Reorder if total stock is below the reorder threshold
+                total_on_hand = 0.0
+                for bt in batches:
+                    total_on_hand = total_on_hand + bt["on_hand"]
+                total_on_hand = round(total_on_hand, 2)
+
                 avg_daily = p["base_demand"] * b["demand_scale"]
                 reorder_point = avg_daily * cat_prof["reorder_days"]
 
                 if total_on_hand < reorder_point:
-                    # Order enough for coming cycle, scaled by branch over-ordering factor
                     noise = rng.uniform(0.92, 1.08)
                     order_qty = round(
                         avg_daily * cat_prof["cycle_days"] * b["over_order"] * cat_prof["over_bias"] * noise,
@@ -278,30 +290,32 @@ def simulate_and_seed() -> None:
                             "on_hand": order_qty,
                             "unit_cost": p["unit_cost"],
                         }
-                        batch_rows.append(
-                            (
-                                batch_id_counter,
-                                b_id,
-                                p_id,
-                                date_str,
-                                exp_date.isoformat(),
-                                order_qty,
-                                0.0,  # placeholder; updated with final on_hand after sim
-                                p["unit_cost"],
-                            )
-                        )
+                        batch_rows.append((
+                            batch_id_counter,
+                            b_id,
+                            p_id,
+                            date_str,
+                            exp_date.isoformat(),
+                            order_qty,
+                            0.0,
+                            p["unit_cost"],
+                        ))
                         batches.append(new_batch)
-                        batch_id_counter += 1
+                        batch_id_counter = batch_id_counter + 1
 
-                # Sort active batches earliest-expiry-first (FEFO)
-                batches.sort(key=lambda bt: (bt["expiry_date"], bt["batch_id"]))
+                batches.sort(key=batch_sort_key)
 
-                # Step 4: Near-expiry donations (batches within 2 days of expiry)
+                # 3. Donate part of batches that are within 2 days of expiry
                 for batch in batches:
                     days_left = (batch["expiry_date"] - current_date).days
                     if 0 <= days_left <= 2 and batch["on_hand"] >= 1.0:
-                        # Probability increases closer to expiry
-                        donate_prob = 0.28 if days_left == 0 else (0.18 if days_left == 1 else 0.10)
+                        if days_left == 0:
+                            donate_prob = 0.28
+                        elif days_left == 1:
+                            donate_prob = 0.18
+                        else:
+                            donate_prob = 0.10
+
                         if rng.random() < donate_prob:
                             frac = rng.uniform(0.25, 0.55)
                             don_qty = round(batch["on_hand"] * frac, 2)
@@ -314,36 +328,41 @@ def simulate_and_seed() -> None:
                                     status = "pending"
                                 else:
                                     status = "rejected"
-                                donation_rows.append(
-                                    (
-                                        batch["batch_id"],
-                                        date_str,
-                                        don_qty,
-                                        rng.choice(partners),
-                                        status,
-                                    )
-                                )
+                                donation_rows.append((
+                                    batch["batch_id"],
+                                    date_str,
+                                    don_qty,
+                                    rng.choice(partners),
+                                    status,
+                                ))
 
-                # Step 5: Occasional small damaged or spoiled waste (including long-life)
+                # 4. Random daily damaged or spoiled waste
                 for batch in batches:
                     if batch["on_hand"] >= 0.5:
                         spoil_prob = cat_prof["daily_spoil_prob"] * b["spoilage_mult"]
-                        # Slightly more handling damage on busy weekend days
                         if is_weekend:
-                            spoil_prob *= 1.25
+                            spoil_prob = spoil_prob * 1.25
+
                         if rng.random() < spoil_prob:
                             if p["category"] in ("Packaged and Frozen", "Beverages"):
                                 frac = rng.uniform(0.005, 0.02)
-                                reason = "damaged" if rng.random() < 0.80 else "spoiled"
+                                if rng.random() < 0.80:
+                                    reason = "damaged"
+                                else:
+                                    reason = "spoiled"
                             else:
                                 frac = rng.uniform(0.02, 0.08)
-                                reason = "spoiled" if rng.random() < 0.68 else "damaged"
+                                if rng.random() < 0.68:
+                                    reason = "spoiled"
+                                else:
+                                    reason = "damaged"
+
                             waste_qty = round(min(batch["on_hand"], max(0.10, batch["on_hand"] * frac)), 2)
                             if waste_qty > 0 and waste_qty <= batch["on_hand"]:
                                 batch["on_hand"] = round(batch["on_hand"] - waste_qty, 2)
                                 waste_rows.append((batch["batch_id"], date_str, waste_qty, reason))
 
-                # Step 2 & 3: Daily demand and FEFO sales
+                # 5. Daily customer sales using FEFO order
                 daily_noise = rng.uniform(0.75, 1.25)
                 demand = round(avg_daily * weekend_mult * daily_noise, 2)
                 remaining_demand = demand
@@ -353,9 +372,9 @@ def simulate_and_seed() -> None:
                         break
                     if batch["on_hand"] <= 0.0:
                         continue
-                    # Never sell after expiry
                     if current_date > batch["expiry_date"]:
                         continue
+
                     sold_qty = round(min(remaining_demand, batch["on_hand"]), 2)
                     if sold_qty > 0:
                         batch["on_hand"] = round(batch["on_hand"] - sold_qty, 2)
@@ -363,19 +382,19 @@ def simulate_and_seed() -> None:
                         sales_val = round(sold_qty * p["sell_price"], 2)
                         sales_rows.append((batch["batch_id"], date_str, sold_qty, sales_val))
 
-        current_date += timedelta(days=1)
+        current_date = current_date + timedelta(days=1)
 
-    # Finalize quantity_on_hand in batch_rows from the live batch dicts
-    # Create a quick lookup for remaining on_hand by batch_id
+    # Save final remaining stock for each batch
     remaining_by_id = {}
     for batches in active_batches.values():
         for bt in batches:
             remaining_by_id[bt["batch_id"]] = round(bt["on_hand"], 2)
 
-    final_batch_rows = [
-        (b_id, br_id, pr_id, rec_d, exp_d, q_rec, remaining_by_id.get(b_id, 0.0), u_cost)
-        for (b_id, br_id, pr_id, rec_d, exp_d, q_rec, _, u_cost) in batch_rows
-    ]
+    final_batch_rows = []
+    for row in batch_rows:
+        b_id = row[0]
+        on_hand = remaining_by_id.get(b_id, 0.0)
+        final_batch_rows.append((row[0], row[1], row[2], row[3], row[4], row[5], on_hand, row[7]))
 
     total_rows = (
         len(branch_rows)
@@ -388,7 +407,6 @@ def simulate_and_seed() -> None:
     )
     imported_at = datetime(2026, 11, 30, 23, 59, 0).isoformat(sep=" ")
 
-    # Insert everything in one atomic transaction
     with conn:
         conn.executemany(
             "INSERT INTO branches (branch_id, branch_name, city, country, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?)",
@@ -403,9 +421,9 @@ def simulate_and_seed() -> None:
             product_rows,
         )
         conn.executemany(
-            """INSERT INTO inventory_batches
-               (batch_id, branch_id, product_id, received_date, expiry_date, quantity_received, quantity_on_hand, unit_cost)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            "INSERT INTO inventory_batches "
+            "(batch_id, branch_id, product_id, received_date, expiry_date, quantity_received, quantity_on_hand, unit_cost) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             final_batch_rows,
         )
         conn.executemany(
@@ -426,7 +444,7 @@ def simulate_and_seed() -> None:
         )
 
     conn.close()
-    print(f"Seeded {DB_PATH} successfully ({total_rows} total rows).")
+    print("Seeded " + DB_PATH + " successfully (" + str(total_rows) + " total rows).")
 
 
 if __name__ == "__main__":

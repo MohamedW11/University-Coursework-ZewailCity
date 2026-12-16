@@ -1,9 +1,3 @@
--- Food Waste Intelligence (FreshRoute Retail Group)
--- SQLite Database Schema
--- All quantities are in kg (kg-equivalent for packaged/beverages).
--- All monetary values are in USD.
--- All dates are ISO-8601 strings formatted as YYYY-MM-DD.
-
 PRAGMA foreign_keys = ON;
 
 -- Stores / retail branches across Egypt, Saudi Arabia, and UAE

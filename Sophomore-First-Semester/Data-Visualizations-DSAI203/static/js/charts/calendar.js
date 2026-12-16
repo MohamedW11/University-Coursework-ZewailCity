@@ -1,9 +1,14 @@
+// Chart 6: Daily Waste Pattern (week by weekday calendar heatmap)
 window.FWCharts = window.FWCharts || {};
 
 window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
   const colors = window.FWColors;
   const isCost = options.metric === "cost";
-  const unitLabel = isCost ? "USD" : "kg";
+
+  let unitLabel = "kg";
+  if (isCost) {
+    unitLabel = "USD";
+  }
 
   const root = window.FWCreateRoot("calendar", containerId, "Daily Waste Pattern");
 
@@ -18,16 +23,16 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
     })
   );
 
+  // Collect unique weeks in order
   const weekOrder = [];
-  const weekSeen = new Set();
-  const weekLabelMap = {};
-  rows.forEach((r) => {
-    if (!weekSeen.has(r.week)) {
-      weekSeen.add(r.week);
-      weekOrder.push({ week: r.week, week_label: r.week_label });
-      weekLabelMap[r.week] = r.week_label;
+  const weekSeen = {};
+  for (let i = 0; i < rows.length; i++) {
+    const wk = rows[i].week;
+    if (!weekSeen[wk]) {
+      weekSeen[wk] = true;
+      weekOrder.push({ week: wk, week_label: rows[i].week_label });
     }
-  });
+  }
 
   const weekdays = [
     { weekday: "Mon" },
@@ -39,6 +44,7 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
     { weekday: "Sun" },
   ];
 
+  // X Axis: weeks
   const xRenderer = am5xy.AxisRendererX.new(root, {
     minGridDistance: 35,
     opposite: true,
@@ -52,12 +58,16 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
       renderer: xRenderer,
     })
   );
-  xAxis.get("renderer").labels.template.adapters.add("text", (text, target) => {
+  xAxis.get("renderer").labels.template.adapters.add("text", function (text, target) {
     const dc = target.dataItem && target.dataItem.dataContext;
-    return dc && dc.week_label ? dc.week_label : text;
+    if (dc && dc.week_label) {
+      return dc.week_label;
+    }
+    return text;
   });
   xAxis.data.setAll(weekOrder);
 
+  // Y Axis: weekdays
   const yRenderer = am5xy.AxisRendererY.new(root, {
     minGridDistance: 18,
     inversed: true,
@@ -73,7 +83,6 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
   );
   yAxis.data.setAll(weekdays);
 
-
   const series = chart.series.push(
     am5xy.ColumnSeries.new(root, {
       calculateAggregates: true,
@@ -86,6 +95,11 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
     })
   );
 
+  let tooltipStr = "{date} ({weekday}): {value.formatNumber('#,##0.0')} " + unitLabel;
+  if (isCost) {
+    tooltipStr = "{date} ({weekday}): ${value.formatNumber('#,##0.00')}";
+  }
+
   series.columns.template.setAll({
     width: am5.percent(92),
     height: am5.percent(86),
@@ -95,9 +109,7 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
     cornerRadiusBR: 4,
     stroke: am5.color("#FFFFFF"),
     strokeWidth: 1.5,
-    tooltipText: isCost
-      ? "{date} ({weekday}): ${value.formatNumber('#,##0.00')}"
-      : "{date} ({weekday}): {value.formatNumber('#,##0.0')} " + unitLabel,
+    tooltipText: tooltipStr,
   });
 
   const minColor = am5.color("#FDECE6");
@@ -112,7 +124,8 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
     },
   ]);
 
-  series.columns.template.adapters.add("fill", (fill, target) => {
+  // Show zero-waste days in light grey
+  series.columns.template.adapters.add("fill", function (fill, target) {
     const di = target.dataItem;
     if (di && di.get("value") === 0) {
       return am5.color("#EFECE3");
@@ -139,10 +152,19 @@ window.FWCharts.renderCalendarChart = function (containerId, rows, options) {
   heatLegend.startLabel.setAll({ fontSize: 11, fill: am5.color(colors.slate) });
   heatLegend.endLabel.setAll({ fontSize: 11, fill: am5.color(colors.slate) });
 
-  series.events.on("datavalidated", () => {
-    const vals = rows.map((r) => r.value);
-    heatLegend.set("startValue", Math.min(...vals, 0));
-    heatLegend.set("endValue", Math.max(...vals, 1));
+  series.events.on("datavalidated", function () {
+    let minVal = 0;
+    let maxVal = 1;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].value < minVal) {
+        minVal = rows[i].value;
+      }
+      if (rows[i].value > maxVal) {
+        maxVal = rows[i].value;
+      }
+    }
+    heatLegend.set("startValue", minVal);
+    heatLegend.set("endValue", maxVal);
   });
 
   chart.appear(400, 50);

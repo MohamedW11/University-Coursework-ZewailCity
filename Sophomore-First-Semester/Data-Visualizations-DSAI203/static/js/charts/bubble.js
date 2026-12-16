@@ -1,4 +1,9 @@
+// Chart 4: Expiry Risk: Stock vs. Sales Speed (bubble chart)
 window.FWCharts = window.FWCharts || {};
+
+function sortBySalesAsc(a, b) {
+  return a.avg_daily_sales - b.avg_daily_sales;
+}
 
 window.FWCharts.renderBubbleChart = function (containerId, rows) {
   const colors = window.FWColors;
@@ -14,6 +19,7 @@ window.FWCharts.renderBubbleChart = function (containerId, rows) {
     })
   );
 
+  // X Axis: average daily sales
   const xAxis = chart.xAxes.push(
     am5xy.ValueAxis.new(root, {
       min: 0,
@@ -32,7 +38,7 @@ window.FWCharts.renderBubbleChart = function (containerId, rows) {
     })
   );
 
-
+  // Y Axis: days left until expiry
   const yAxis = chart.yAxes.push(
     am5xy.ValueAxis.new(root, {
       min: 0,
@@ -53,9 +59,22 @@ window.FWCharts.renderBubbleChart = function (containerId, rows) {
     })
   );
 
-  const values = rows.map((r) => r.on_hand);
-  const minOnHand = Math.min(...values);
-  const maxOnHand = Math.max(...values);
+  // Find min and max stock on hand to scale bubble radius
+  let minOnHand = rows[0].on_hand;
+  let maxOnHand = rows[0].on_hand;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i].on_hand < minOnHand) {
+      minOnHand = rows[i].on_hand;
+    }
+    if (rows[i].on_hand > maxOnHand) {
+      maxOnHand = rows[i].on_hand;
+    }
+  }
+
+  let heatMax = maxOnHand;
+  if (maxOnHand === minOnHand) {
+    heatMax = minOnHand + 1;
+  }
 
   const riskConfigs = [
     { level: "High", label: "High Risk", color: colors.coral },
@@ -63,11 +82,17 @@ window.FWCharts.renderBubbleChart = function (containerId, rows) {
     { level: "Low", label: "Low Risk", color: colors.teal },
   ];
 
-  riskConfigs.forEach((cfg) => {
-    const subset = rows
-      .filter((r) => r.risk === cfg.level)
-      .slice()
-      .sort((a, b) => a.avg_daily_sales - b.avg_daily_sales);
+  // Create one series per risk level
+  for (let i = 0; i < riskConfigs.length; i++) {
+    const cfg = riskConfigs[i];
+    const subset = [];
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j].risk === cfg.level) {
+        subset.push(rows[j]);
+      }
+    }
+    subset.sort(sortBySalesAsc);
+
     const series = chart.series.push(
       am5xy.LineSeries.new(root, {
         name: cfg.label,
@@ -105,20 +130,20 @@ window.FWCharts.renderBubbleChart = function (containerId, rows) {
         min: 6,
         max: 26,
         minValue: minOnHand,
-        maxValue: maxOnHand === minOnHand ? minOnHand + 1 : maxOnHand,
+        maxValue: heatMax,
         dataField: "value",
         key: "radius",
       },
     ]);
 
-    series.bullets.push(() =>
-      am5.Bullet.new(root, {
+    series.bullets.push(function () {
+      return am5.Bullet.new(root, {
         sprite: am5.Circle.new(root, {}, circleTemplate),
-      })
-    );
+      });
+    });
 
     series.data.setAll(subset);
-  });
+  }
 
   chart.set("cursor", am5xy.XYCursor.new(root, { behavior: "none", xAxis: xAxis, yAxis: yAxis }));
 
