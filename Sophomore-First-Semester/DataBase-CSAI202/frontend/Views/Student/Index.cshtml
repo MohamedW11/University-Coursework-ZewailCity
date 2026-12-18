@@ -85,7 +85,7 @@
   <section class="stack" aria-labelledby="all-opportunities-heading">
     <div class="row-between">
       <h2 id="all-opportunities-heading" class="headline-lg">
-        All opportunities@(!string.IsNullOrEmpty(q) ? $" matching \"{q}\"" : "")
+        All opportunities@(!string.IsNullOrEmpty(q) ? " matching \"" + q + "\"" : "")
       </h2>
       <span class="muted" style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;">
         @Model.Count available
@@ -97,7 +97,7 @@
       <div class="opp-grid-3">
         @foreach (var opp in Model)
         {
-          var snippet = opp.Description.Length > 115 ? opp.Description[..115] + "..." : opp.Description;
+          var snippet = opp.Description.Length > 115 ? opp.Description.Substring(0, 115) + "..." : opp.Description;
           <article class="opp-card" data-opportunity-id="@opp.OpportunityId" tabindex="0" role="button">
             <div class="stack" style="gap:0.6rem;">
               <div class="row-between">
@@ -132,7 +132,7 @@
     else
     {
       <div class="card card-compact" style="background:var(--surface-low);">
-        <p class="muted" style="margin:0;">No active opportunities found@(!string.IsNullOrEmpty(q) ? $" for \"{q}\"" : "").</p>
+        <p class="muted" style="margin:0;">No active opportunities found@(!string.IsNullOrEmpty(q) ? " for \"" + q + "\"" : "").</p>
       </div>
     }
   </section>

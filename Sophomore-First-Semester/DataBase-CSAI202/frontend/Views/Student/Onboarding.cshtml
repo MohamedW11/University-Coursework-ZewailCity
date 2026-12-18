@@ -1,6 +1,6 @@
 @model OnboardingVm
 @{
-    ViewData["Title"] = $"Zewail City — Onboarding (Step {Model.Step} of 3)";
+    ViewData["Title"] = "Zewail City — Onboarding (Step " + Model.Step + " of 3)";
     ViewData["HideHeader"] = true;
     ViewData["HideFlashes"] = true;
     ViewData["MainClass"] = "auth-shell";
@@ -64,7 +64,10 @@
       }
     </header>
 
-    @if (TempData["FlashError"] is string err)
+    @{
+      string? err = TempData["FlashError"] as string;
+    }
+    @if (err != null)
     {
       <div class="flash-list" style="margin-bottom:0;"><div class="flash flash-error">@err</div></div>
     }
@@ -116,7 +119,7 @@
             <label for="grade_level">Grade (10 - 12)</label>
             <select id="grade_level" name="grade_level" required>
               <option value="" disabled selected="@(string.IsNullOrEmpty(Model.GradeLevel) ? "selected" : null)">Select grade</option>
-              @foreach (var gr in new[] { 10, 11, 12 })
+              @for (int gr = 10; gr <= 12; gr++)
               {
                 <option value="@gr" selected="@(Model.GradeLevel == gr.ToString() ? "selected" : null)">Grade @gr</option>
               }
@@ -156,7 +159,7 @@
             <label for="year_of_study">Year of study (1 - 5)</label>
             <select id="year_of_study" name="year_of_study" required>
               <option value="" disabled selected="@(string.IsNullOrEmpty(Model.YearOfStudy) ? "selected" : null)">Select year</option>
-              @foreach (var yr in new[] { 1, 2, 3, 4, 5 })
+              @for (int yr = 1; yr <= 5; yr++)
               {
                 <option value="@yr" selected="@(Model.YearOfStudy == yr.ToString() ? "selected" : null)">Year @yr</option>
               }

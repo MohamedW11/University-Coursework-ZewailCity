@@ -20,7 +20,10 @@
       <p class="muted" style="margin:0;">Choose your account type to get started.</p>
     </header>
 
-    @if (TempData["FlashError"] is string err)
+    @{
+      string? err = TempData["FlashError"] as string;
+    }
+    @if (err != null)
     {
       <div class="flash-list" style="margin-bottom:0;"><div class="flash flash-error">@err</div></div>
     }
@@ -32,7 +35,7 @@
 
     <form method="post" action="/signup" class="stack">
       @Html.AntiForgeryToken()
-      <input type="hidden" id="role-input" name="role" value="@(role is "student" or "provider" ? role : "student")" />
+      <input type="hidden" id="role-input" name="role" value="@((role == "student" || role == "provider") ? role : "student")" />
 
       <div class="form-group" id="org-name-group">
         <label for="org_name">Organization name</label>
@@ -91,8 +94,8 @@
       orgInput.required = isProvider;
     }
 
-    studentBtn.addEventListener("click", () => setRole("student"));
-    providerBtn.addEventListener("click", () => setRole("provider"));
+    studentBtn.addEventListener("click", function () { setRole("student"); });
+    providerBtn.addEventListener("click", function () { setRole("provider"); });
     setRole(roleInput.value);
 
     document.getElementById("toggle-password").addEventListener("click", function () {

@@ -1,30 +1,40 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 using OpportunityAccess.Data;
 using OpportunityAccess.Services;
 
-namespace OpportunityAccess.Controllers;
-
-public class HomeController : Controller
+namespace OpportunityAccess.Controllers
 {
-    private readonly IConfiguration _config;
-
-    public HomeController(IConfiguration config) => _config = config;
-
-    [HttpGet("/")]
-    public IActionResult Index()
+    public class HomeController : Controller
     {
-        return View(AuthService.TeamMembers);
-    }
+        private readonly IConfiguration _config;
 
-    [HttpGet("/dashboard")]
-    public IActionResult Dashboard()
-    {
-        var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(idStr, out var userId))
-            return Redirect("/login");
+        public HomeController(IConfiguration config)
+        {
+            _config = config;
+        }
 
-        using var conn = Db.OpenConnection(_config);
-        return Redirect(AuthService.GetRedirectPathForUser(conn, userId));
+        [HttpGet("/")]
+        public IActionResult Index()
+        {
+            return View(AuthService.TeamMembers);
+        }
+
+        [HttpGet("/dashboard")]
+        public IActionResult Dashboard()
+        {
+            string? idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            int userId;
+            if (!int.TryParse(idStr, out userId))
+            {
+                return Redirect("/login");
+            }
+
+            using (NpgsqlConnection conn = Db.OpenConnection(_config))
+            {
+                return Redirect(AuthService.GetRedirectPathForUser(conn, userId));
+            }
+        }
     }
 }

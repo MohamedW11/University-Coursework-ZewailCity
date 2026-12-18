@@ -6,95 +6,124 @@ using OpportunityAccess.Data;
 using OpportunityAccess.Models;
 using OpportunityAccess.Services;
 
-namespace OpportunityAccess.Controllers;
-
-[Authorize(Roles = "provider")]
-public class ProviderController : Controller
+namespace OpportunityAccess.Controllers
 {
-    private readonly IConfiguration _config;
-
-    public ProviderController(IConfiguration config) => _config = config;
-
-    private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-    private static ProviderInfoVm? LoadProvider(NpgsqlConnection conn, int userId)
+    [Authorize(Roles = "provider")]
+    public class ProviderController : Controller
     {
-        using var cmd = Db.CreateCommand(conn, "SELECT user_id, org_name, approval_status, rejection_reason FROM PROVIDER WHERE user_id = @id", null, ("id", userId));
-        using var r = cmd.ExecuteReader();
-        if (!r.Read()) return null;
-        return new ProviderInfoVm
-        {
-            UserId = r.GetInt32(0),
-            OrgName = r.GetString(1),
-            ApprovalStatus = r.GetString(2),
-            RejectionReason = r.IsDBNull(3) ? null : r.GetString(3),
-        };
-    }
+        private readonly IConfiguration _config;
 
-    private IActionResult RenderDashboard(NpgsqlConnection conn, ProviderInfoVm provider, OpportunityFormVm? formVm = null)
-    {
-        var today = Db.LocalToday();
-        var opps = new List<OpportunityCardVm>();
-        using (var cmd = Db.CreateCommand(conn, """
-            SELECT
-                o.opportunity_id, o.title, o.deadline, o.status, c.name AS category_name,
-                EXISTS(SELECT 1 FROM HS_OPPORTUNITY hs WHERE hs.opportunity_id = o.opportunity_id) AS has_hs,
-                EXISTS(SELECT 1 FROM UG_OPPORTUNITY ug WHERE ug.opportunity_id = o.opportunity_id) AS has_ug
-            FROM OPPORTUNITY o
-            JOIN CATEGORY c ON c.category_id = o.category_id
-            WHERE o.posted_by = @id
-            ORDER BY o.opportunity_id DESC
-            """, null, ("id", CurrentUserId)))
-        using (var r = cmd.ExecuteReader())
+        public ProviderController(IConfiguration config)
         {
-            while (r.Read())
+            _config = config;
+        }
+
+        private int GetCurrentUserId()
+        {
+            return int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        }
+
+        private static ProviderInfoVm? LoadProvider(NpgsqlConnection conn, int userId)
+        {
+            using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT user_id, org_name, approval_status, rejection_reason FROM PROVIDER WHERE user_id = @id", conn))
             {
-                var dl = r.GetFieldValue<DateOnly>(2);
-                opps.Add(new OpportunityCardVm
+                Db.AddParam(cmd, "id", userId);
+                using (NpgsqlDataReader r = cmd.ExecuteReader())
                 {
-                    OpportunityId = r.GetInt32(0),
-                    Title = r.GetString(1),
-                    Deadline = dl,
-                    Status = r.GetString(3),
-                    CategoryName = r.GetString(4),
-                    LevelsLabel = EligibilityService.FormatLevelsLabel(r.GetBoolean(5), r.GetBoolean(6)),
-                    IsExpired = dl < today,
-                });
+                    if (!r.Read())
+                    {
+                        return null;
+                    }
+                    ProviderInfoVm vm = new ProviderInfoVm();
+                    vm.UserId = r.GetInt32(0);
+                    vm.OrgName = r.GetString(1);
+                    vm.ApprovalStatus = r.GetString(2);
+                    vm.RejectionReason = r.IsDBNull(3) ? null : r.GetString(3);
+                    return vm;
+                }
             }
         }
 
-        ViewData["Provider"] = provider;
-        ViewData["OpportunityForm"] = OpportunityService.BuildFormVm(conn, "/provider", false, formVm);
-        return View("Dashboard", opps);
-    }
-
-    [HttpGet("/provider")]
-    public IActionResult Dashboard()
-    {
-        using var conn = Db.OpenConnection(_config);
-        var provider = LoadProvider(conn, CurrentUserId);
-        if (provider is null) return Forbid();
-        if (provider.ApprovalStatus != "approved") return View("Status", provider);
-        return RenderDashboard(conn, provider);
-    }
-
-    [HttpPost("/provider")]
-    [ValidateAntiForgeryToken]
-    public IActionResult DashboardPost()
-    {
-        using var conn = Db.OpenConnection(_config);
-        var provider = LoadProvider(conn, CurrentUserId);
-        if (provider is null || provider.ApprovalStatus != "approved")
-            return Forbid();
-
-        var (ok, error, formVm) = OpportunityService.CreateFromForm(conn, CurrentUserId, Request.Form);
-        if (ok)
+        private IActionResult RenderDashboard(NpgsqlConnection conn, ProviderInfoVm provider, OpportunityFormVm? formVm)
         {
-            TempData["FlashSuccess"] = "Opportunity published.";
-            return Redirect("/provider");
+            DateOnly today = Db.LocalToday();
+            List<OpportunityCardVm> opps = new List<OpportunityCardVm>();
+            string sql =
+                "SELECT " +
+                "o.opportunity_id, o.title, o.deadline, o.status, c.name AS category_name, " +
+                "EXISTS(SELECT 1 FROM HS_OPPORTUNITY hs WHERE hs.opportunity_id = o.opportunity_id) AS has_hs, " +
+                "EXISTS(SELECT 1 FROM UG_OPPORTUNITY ug WHERE ug.opportunity_id = o.opportunity_id) AS has_ug " +
+                "FROM OPPORTUNITY o " +
+                "JOIN CATEGORY c ON c.category_id = o.category_id " +
+                "WHERE o.posted_by = @id " +
+                "ORDER BY o.opportunity_id DESC";
+
+            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            {
+                Db.AddParam(cmd, "id", GetCurrentUserId());
+                using (NpgsqlDataReader r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        DateOnly dl = r.GetFieldValue<DateOnly>(2);
+                        OpportunityCardVm card = new OpportunityCardVm();
+                        card.OpportunityId = r.GetInt32(0);
+                        card.Title = r.GetString(1);
+                        card.Deadline = dl;
+                        card.Status = r.GetString(3);
+                        card.CategoryName = r.GetString(4);
+                        card.LevelsLabel = EligibilityService.FormatLevelsLabel(r.GetBoolean(5), r.GetBoolean(6));
+                        card.IsExpired = dl < today;
+                        opps.Add(card);
+                    }
+                }
+            }
+
+            ViewData["Provider"] = provider;
+            ViewData["OpportunityForm"] = OpportunityService.BuildFormVm(conn, "/provider", false, formVm);
+            return View("Dashboard", opps);
         }
 
-        TempData["FlashError"] = error;
-        return RenderDashboard(conn, provider, formVm);
+        [HttpGet("/provider")]
+        public IActionResult Dashboard()
+        {
+            using (NpgsqlConnection conn = Db.OpenConnection(_config))
+            {
+                ProviderInfoVm? provider = LoadProvider(conn, GetCurrentUserId());
+                if (provider == null)
+                {
+                    return Forbid();
+                }
+                if (provider.ApprovalStatus != "approved")
+                {
+                    return View("Status", provider);
+                }
+                return RenderDashboard(conn, provider, null);
+            }
+        }
+
+        [HttpPost("/provider")]
+        [ValidateAntiForgeryToken]
+        public IActionResult DashboardPost()
+        {
+            using (NpgsqlConnection conn = Db.OpenConnection(_config))
+            {
+                ProviderInfoVm? provider = LoadProvider(conn, GetCurrentUserId());
+                if (provider == null || provider.ApprovalStatus != "approved")
+                {
+                    return Forbid();
+                }
+
+                OpportunityFormResult result = OpportunityService.CreateFromForm(conn, GetCurrentUserId(), Request.Form);
+                if (result.Ok)
+                {
+                    TempData["FlashSuccess"] = "Opportunity published.";
+                    return Redirect("/provider");
+                }
+
+                TempData["FlashError"] = result.Error;
+                return RenderDashboard(conn, provider, result.FormVm);
+            }
+        }
     }
 }

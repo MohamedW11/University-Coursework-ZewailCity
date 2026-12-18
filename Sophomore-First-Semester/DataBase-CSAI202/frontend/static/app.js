@@ -148,7 +148,7 @@
     }
   }
 
-  async function loadOpportunity(oppId) {
+  function loadOpportunity(oppId) {
     elTitle.textContent = "Loading...";
     elPoster.textContent = "";
     clearChildren(elMeta);
@@ -159,23 +159,25 @@
     clearChildren(elApplySlot);
     openPanel();
 
-    try {
-      const res = await fetch("/opportunities/" + oppId + "/panel", {
-        method: "POST",
-        headers: {
-          "X-CSRFToken": csrfToken,
-          "Accept": "application/json",
-        },
-      });
-      if (!res.ok) {
-        elTitle.textContent = "Could not load opportunity";
-        return;
+    fetch("/opportunities/" + oppId + "/panel", {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": csrfToken,
+        "Accept": "application/json"
       }
-      const data = await res.json();
-      renderPanel(data);
-    } catch (err) {
-      elTitle.textContent = "Could not load opportunity";
-    }
+    })
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("Load failed");
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        renderPanel(data);
+      })
+      .catch(function () {
+        elTitle.textContent = "Could not load opportunity";
+      });
   }
 
   document.querySelectorAll(".opp-card[data-opportunity-id]").forEach(function (card) {
@@ -190,37 +192,43 @@
     });
   });
 
-  btnSave.addEventListener("click", async function () {
+  btnSave.addEventListener("click", function () {
     if (!activeOppId) return;
-    try {
-      const res = await fetch("/opportunities/" + activeOppId + "/save", {
-        method: "POST",
-        headers: {
-          "X-CSRFToken": csrfToken,
-          "Accept": "application/json",
-        },
+    fetch("/opportunities/" + activeOppId + "/save", {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": csrfToken,
+        "Accept": "application/json"
+      }
+    })
+      .then(function (res) {
+        if (!res.ok) {
+          return null;
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data) return;
+        setSaveVisual(data.saved);
+
+        const countEl = document.getElementById("saved-count");
+        if (countEl) {
+          const cur = parseInt(countEl.textContent || "0", 10);
+          const next = Math.max(0, cur + (data.saved ? 1 : -1));
+          countEl.textContent = String(next);
+          const lbl = document.getElementById("saved-results-label");
+          if (lbl) lbl.textContent = next + " saved";
+        }
+
+        if (!data.saved && window.location.pathname === "/saved") {
+          const card = document.querySelector('.opp-card[data-opportunity-id="' + activeOppId + '"]');
+          if (card) card.remove();
+          closePanel();
+        }
+      })
+      .catch(function () {
+        // Ignore transient network errors
       });
-      if (!res.ok) return;
-      const data = await res.json();
-      setSaveVisual(data.saved);
-
-      const countEl = document.getElementById("saved-count");
-      if (countEl) {
-        const cur = parseInt(countEl.textContent || "0", 10);
-        const next = Math.max(0, cur + (data.saved ? 1 : -1));
-        countEl.textContent = String(next);
-        const lbl = document.getElementById("saved-results-label");
-        if (lbl) lbl.textContent = next + " saved";
-      }
-
-      if (!data.saved && window.location.pathname === "/saved") {
-        const card = document.querySelector('.opp-card[data-opportunity-id="' + activeOppId + '"]');
-        if (card) card.remove();
-        closePanel();
-      }
-    } catch (err) {
-      // Ignore transient network errors
-    }
   });
 
   btnClose.addEventListener("click", closePanel);

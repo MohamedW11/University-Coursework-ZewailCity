@@ -1,117 +1,149 @@
+using System.IO;
 using System.Security.Claims;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Npgsql;
 using OpportunityAccess.Data;
 using OpportunityAccess.Services;
 
-Db.LoadEnv();
-
-var builder = WebApplication.CreateBuilder(args);
-
-if (args.Contains("--seed"))
+namespace OpportunityAccess
 {
-    Seeder.SeedDatabase(builder.Configuration);
-    return;
-}
-
-builder.Services.AddControllersWithViews()
-    .AddJsonOptions(options =>
+    public class Program
     {
-        options.JsonSerializerOptions.PropertyNamingPolicy = null;
-    });
-
-builder.Services.AddDistributedMemoryCache();
-builder.Services.AddSession(options =>
-{
-    options.Cookie.HttpOnly = true;
-    options.Cookie.IsEssential = true;
-});
-
-builder.Services.AddAntiforgery(options =>
-{
-    options.HeaderName = "X-CSRFToken";
-    options.FormFieldName = "csrf_token";
-});
-
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.LoginPath = "/login";
-        options.Cookie.HttpOnly = true;
-        options.Events = new CookieAuthenticationEvents
+        public static void Main(string[] args)
         {
-            OnRedirectToAccessDenied = context =>
-            {
-                context.Response.StatusCode = 403;
-                return Task.CompletedTask;
-            },
-            OnValidatePrincipal = context =>
-            {
-                var idStr = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (!int.TryParse(idStr, out var userId))
-                {
-                    context.RejectPrincipal();
-                    return Task.CompletedTask;
-                }
+            Db.LoadEnv();
 
-                using var conn = Db.OpenConnection(builder.Configuration);
-                bool active = false;
-                using (var cmd = Db.CreateCommand(conn, "SELECT is_active FROM APP_USER WHERE user_id = @id", null, ("id", userId)))
-                {
-                    var res = cmd.ExecuteScalar();
-                    if (res is bool b) active = b;
-                }
-                if (!active)
-                {
-                    context.RejectPrincipal();
-                    return context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                }
+            WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-                var role = AuthService.GetUserRole(conn, userId);
-                var currentRole = context.Principal?.FindFirstValue(ClaimTypes.Role);
-                if (currentRole != role)
+            foreach (string arg in args)
+            {
+                if (arg == "--seed")
                 {
-                    context.RejectPrincipal();
-                    return context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    Seeder.SeedDatabase(builder.Configuration);
+                    return;
                 }
-                return Task.CompletedTask;
             }
-        };
-    });
 
-builder.Services.AddAuthorization();
+            builder.Services.AddControllersWithViews()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.PropertyNamingPolicy = null;
+                });
 
-var app = builder.Build();
+            builder.Services.AddDistributedMemoryCache();
+            builder.Services.AddSession(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+            });
 
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-});
+            builder.Services.AddAntiforgery(options =>
+            {
+                options.HeaderName = "X-CSRFToken";
+                options.FormFieldName = "csrf_token";
+            });
 
-var staticCandidates = new[]
-{
-    Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "frontend", "static")),
-    Path.Combine(app.Environment.ContentRootPath, "frontend", "static"),
-    Path.Combine(app.Environment.ContentRootPath, "wwwroot"),
-};
-var staticRoot = staticCandidates.FirstOrDefault(Directory.Exists) ?? staticCandidates[0];
-Directory.CreateDirectory(staticRoot);
+            builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(options =>
+                {
+                    options.LoginPath = "/login";
+                    options.Cookie.HttpOnly = true;
+                    options.Events = new CookieAuthenticationEvents
+                    {
+                        OnRedirectToAccessDenied = context =>
+                        {
+                            context.Response.StatusCode = 403;
+                            return Task.CompletedTask;
+                        },
+                        OnValidatePrincipal = context =>
+                        {
+                            string? idStr = context.Principal == null ? null : context.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+                            int userId;
+                            if (!int.TryParse(idStr, out userId))
+                            {
+                                context.RejectPrincipal();
+                                return Task.CompletedTask;
+                            }
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(staticRoot),
-    RequestPath = "/static"
-});
+                            using (NpgsqlConnection conn = Db.OpenConnection(builder.Configuration))
+                            {
+                                bool active = false;
+                                using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT is_active FROM APP_USER WHERE user_id = @id", conn))
+                                {
+                                    Db.AddParam(cmd, "id", userId);
+                                    object? res = cmd.ExecuteScalar();
+                                    if (res is bool)
+                                    {
+                                        active = (bool)res;
+                                    }
+                                }
 
-app.UseRouting();
-app.UseSession();
-app.UseAuthentication();
-app.UseAuthorization();
+                                if (!active)
+                                {
+                                    context.RejectPrincipal();
+                                    return context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                                }
 
-app.MapControllers();
+                                string role = AuthService.GetUserRole(conn, userId);
+                                string? currentRole = context.Principal == null ? null : context.Principal.FindFirstValue(ClaimTypes.Role);
+                                if (currentRole != role)
+                                {
+                                    context.RejectPrincipal();
+                                    return context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                                }
+                            }
+                            return Task.CompletedTask;
+                        }
+                    };
+                });
 
-app.Run();
+            builder.Services.AddAuthorization();
 
-public partial class Program { }
+            WebApplication app = builder.Build();
+
+            app.UseForwardedHeaders(new ForwardedHeadersOptions
+            {
+                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            });
+
+            string[] staticCandidates = new string[]
+            {
+                Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "frontend", "static")),
+                Path.Combine(app.Environment.ContentRootPath, "frontend", "static"),
+                Path.Combine(app.Environment.ContentRootPath, "wwwroot")
+            };
+
+            string staticRoot = staticCandidates[0];
+            foreach (string candidate in staticCandidates)
+            {
+                if (Directory.Exists(candidate))
+                {
+                    staticRoot = candidate;
+                    break;
+                }
+            }
+            Directory.CreateDirectory(staticRoot);
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(staticRoot),
+                RequestPath = "/static"
+            });
+
+            app.UseRouting();
+            app.UseSession();
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+            app.MapControllers();
+
+            app.Run();
+        }
+    }
+}

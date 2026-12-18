@@ -1,84 +1,128 @@
+using System;
+using System.Collections.Generic;
 using Microsoft.AspNetCore.Identity;
 using Npgsql;
 using OpportunityAccess.Data;
 using OpportunityAccess.Models;
 
-namespace OpportunityAccess.Services;
-
-public static class AuthService
+namespace OpportunityAccess.Services
 {
-    public static readonly string[] Genders = { "Male", "Female" };
-
-    public static readonly string[] Nationalities =
+    public static class AuthService
     {
-        "Egyptian", "Saudi", "Emirati", "Jordanian", "Palestinian", "Sudanese", "Syrian", "Other"
-    };
+        public static readonly string[] Genders = new string[] { "Male", "Female" };
 
-    public static readonly string[] OpportunityNationalities =
-        Nationalities.Where(n => n != "Other").ToArray();
-
-    public static readonly TeamMember[] TeamMembers =
-    {
-        new("Mohamed Wael Khalaf", "202500952"),
-        new("Abdelrahman Wael Ibrahim", "202509555"),
-        new("Mohamed Adel Ashmawy", "202500171"),
-        new("Saeed Mohamed", "202400436"),
-    };
-
-    private static readonly PasswordHasher<object> Hasher = new();
-
-    public static string HashPassword(string password) =>
-        Hasher.HashPassword(null!, password);
-
-    public static bool VerifyPassword(string hash, string password)
-    {
-        try
+        public static readonly string[] Nationalities = new string[]
         {
-            return Hasher.VerifyHashedPassword(null!, hash, password) != PasswordVerificationResult.Failed;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
+            "Egyptian", "Saudi", "Emirati", "Jordanian", "Palestinian", "Sudanese", "Syrian", "Other"
+        };
 
-    public static string GetUserRole(NpgsqlConnection conn, int userId)
-    {
-        using (var cmd = Db.CreateCommand(conn, "SELECT 1 FROM ADMIN WHERE user_id = @id", null, ("id", userId)))
+        public static readonly string[] OpportunityNationalities = new string[]
         {
-            if (cmd.ExecuteScalar() is not null) return "admin";
-        }
-        using (var cmd = Db.CreateCommand(conn, "SELECT 1 FROM PROVIDER WHERE user_id = @id", null, ("id", userId)))
-        {
-            if (cmd.ExecuteScalar() is not null) return "provider";
-        }
-        return "student";
-    }
+            "Egyptian", "Saudi", "Emirati", "Jordanian", "Palestinian", "Sudanese", "Syrian"
+        };
 
-    public static bool IsStudentOnboarded(NpgsqlConnection conn, int userId)
-    {
-        string? level;
-        using (var cmd = Db.CreateCommand(conn, "SELECT education_level FROM STUDENT WHERE user_id = @id", null, ("id", userId)))
+        public static readonly TeamMember[] TeamMembers = new TeamMember[]
         {
-            level = cmd.ExecuteScalar() as string;
-        }
-        if (string.IsNullOrEmpty(level)) return false;
+            new TeamMember("Mohamed Wael Khalaf", "202500952"),
+            new TeamMember("Abdelrahman Wael Ibrahim", "202509555"),
+            new TeamMember("Mohamed Adel Ashmawy", "202500171"),
+            new TeamMember("Saeed Mohamed", "202400436")
+        };
 
-        var subTable = level == "high_school" ? "HS_STUDENT" : "UG_STUDENT";
-        using (var subCmd = Db.CreateCommand(conn, $"SELECT 1 FROM {subTable} WHERE user_id = @id", null, ("id", userId)))
+        private static readonly PasswordHasher<object> Hasher = new PasswordHasher<object>();
+
+        public static string HashPassword(string password)
         {
-            if (subCmd.ExecuteScalar() is null) return false;
+            return Hasher.HashPassword(new object(), password);
         }
 
-        using var intCmd = Db.CreateCommand(conn, "SELECT 1 FROM STUDENT_INTEREST WHERE student_id = @id LIMIT 1", null, ("id", userId));
-        return intCmd.ExecuteScalar() is not null;
-    }
+        public static bool VerifyPassword(string hash, string password)
+        {
+            try
+            {
+                PasswordVerificationResult result = Hasher.VerifyHashedPassword(new object(), hash, password);
+                return result != PasswordVerificationResult.Failed;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
 
-    public static string GetRedirectPathForUser(NpgsqlConnection conn, int userId)
-    {
-        var role = GetUserRole(conn, userId);
-        if (role == "admin") return "/admin";
-        if (role == "provider") return "/provider";
-        return IsStudentOnboarded(conn, userId) ? "/opportunities" : "/onboarding";
+        public static string GetUserRole(NpgsqlConnection conn, int userId)
+        {
+            using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT 1 FROM ADMIN WHERE user_id = @id", conn))
+            {
+                Db.AddParam(cmd, "id", userId);
+                if (cmd.ExecuteScalar() != null)
+                {
+                    return "admin";
+                }
+            }
+
+            using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT 1 FROM PROVIDER WHERE user_id = @id", conn))
+            {
+                Db.AddParam(cmd, "id", userId);
+                if (cmd.ExecuteScalar() != null)
+                {
+                    return "provider";
+                }
+            }
+
+            return "student";
+        }
+
+        public static bool IsStudentOnboarded(NpgsqlConnection conn, int userId)
+        {
+            string? level = null;
+            using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT education_level FROM STUDENT WHERE user_id = @id", conn))
+            {
+                Db.AddParam(cmd, "id", userId);
+                object? res = cmd.ExecuteScalar();
+                if (res != null)
+                {
+                    level = res.ToString();
+                }
+            }
+
+            if (string.IsNullOrEmpty(level))
+            {
+                return false;
+            }
+
+            string subTable = (level == "high_school") ? "HS_STUDENT" : "UG_STUDENT";
+            using (NpgsqlCommand subCmd = new NpgsqlCommand("SELECT 1 FROM " + subTable + " WHERE user_id = @id", conn))
+            {
+                Db.AddParam(subCmd, "id", userId);
+                if (subCmd.ExecuteScalar() == null)
+                {
+                    return false;
+                }
+            }
+
+            using (NpgsqlCommand intCmd = new NpgsqlCommand("SELECT 1 FROM STUDENT_INTEREST WHERE student_id = @id LIMIT 1", conn))
+            {
+                Db.AddParam(intCmd, "id", userId);
+                return intCmd.ExecuteScalar() != null;
+            }
+        }
+
+        public static string GetRedirectPathForUser(NpgsqlConnection conn, int userId)
+        {
+            string role = GetUserRole(conn, userId);
+            if (role == "admin")
+            {
+                return "/admin";
+            }
+            if (role == "provider")
+            {
+                return "/provider";
+            }
+            if (IsStudentOnboarded(conn, userId))
+            {
+                return "/opportunities";
+            }
+            return "/onboarding";
+        }
     }
 }

@@ -1,145 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 
-namespace OpportunityAccess.Data;
-
-public static class Db
+namespace OpportunityAccess.Data
 {
-    public static readonly string[] AllTables =
+    public static class Db
     {
-        "NOTIFICATION",
-        "MODERATION_ACTION",
-        "LINK_VISIT",
-        "OPPORTUNITY_VIEW",
-        "SAVED_OPPORTUNITY",
-        "OPPORTUNITY_INTEREST",
-        "STUDENT_INTEREST",
-        "UG_OPPORTUNITY_MAJOR",
-        "HS_OPPORTUNITY_TRACK",
-        "UG_OPPORTUNITY",
-        "HS_OPPORTUNITY",
-        "OPPORTUNITY",
-        "UG_STUDENT",
-        "HS_STUDENT",
-        "STUDENT",
-        "INTEREST",
-        "CATEGORY",
-        "MAJOR",
-        "TRACK",
-        "PROVIDER",
-        "ADMIN",
-        "APP_USER",
-    };
-
-    public static void LoadEnv()
-    {
-        var candidates = new[]
+        public static readonly string[] AllTables = new string[]
         {
-            Path.Combine(Directory.GetCurrentDirectory(), ".env"),
-            Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".env")),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".env")),
+            "LINK_VISIT",
+            "OPPORTUNITY_VIEW",
+            "SAVED_OPPORTUNITY",
+            "OPPORTUNITY_INTEREST",
+            "STUDENT_INTEREST",
+            "UG_OPPORTUNITY_MAJOR",
+            "HS_OPPORTUNITY_TRACK",
+            "UG_OPPORTUNITY",
+            "HS_OPPORTUNITY",
+            "OPPORTUNITY",
+            "UG_STUDENT",
+            "HS_STUDENT",
+            "STUDENT",
+            "INTEREST",
+            "CATEGORY",
+            "MAJOR",
+            "TRACK",
+            "PROVIDER",
+            "ADMIN",
+            "APP_USER"
         };
 
-        foreach (var path in candidates)
+        public static void LoadEnv()
         {
-            if (!File.Exists(path)) continue;
-            foreach (var raw in File.ReadAllLines(path))
+            string[] candidates = new string[]
             {
-                var line = raw.Trim();
-                if (string.IsNullOrEmpty(line) || line.StartsWith('#') || !line.Contains('='))
-                    continue;
-                var idx = line.IndexOf('=');
-                var key = line[..idx].Trim();
-                var val = line[(idx + 1)..].Trim().Trim('"', '\'');
-                if (!string.IsNullOrEmpty(key) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
-                    Environment.SetEnvironmentVariable(key, val);
-            }
-            break;
-        }
-    }
+                Path.Combine(Directory.GetCurrentDirectory(), ".env"),
+                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".env")),
+                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".env"))
+            };
 
-    public static string GetConnectionString(IConfiguration? config = null)
-    {
-        var url = Environment.GetEnvironmentVariable("DATABASE_URL")
-                  ?? config?.GetConnectionString("Default");
-
-        if (!string.IsNullOrWhiteSpace(url))
-        {
-            if (url.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-                url.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            foreach (string path in candidates)
             {
-                var uri = new Uri(url);
-                var userInfo = uri.UserInfo.Split(':', 2);
-                var builder = new NpgsqlConnectionStringBuilder
+                if (!File.Exists(path))
                 {
-                    Host = uri.Host,
-                    Port = uri.Port > 0 ? uri.Port : 5432,
-                    Database = uri.AbsolutePath.TrimStart('/'),
-                    Username = Uri.UnescapeDataString(userInfo[0]),
-                    Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
-                };
-                return builder.ConnectionString;
+                    continue;
+                }
+
+                foreach (string rawLine in File.ReadAllLines(path))
+                {
+                    string line = rawLine.Trim();
+                    if (string.IsNullOrEmpty(line) || line.StartsWith("#") || !line.Contains("="))
+                    {
+                        continue;
+                    }
+
+                    int idx = line.IndexOf('=');
+                    string key = line.Substring(0, idx).Trim();
+                    string val = line.Substring(idx + 1).Trim().Trim('"', '\'');
+                    if (!string.IsNullOrEmpty(key) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+                    {
+                        Environment.SetEnvironmentVariable(key, val);
+                    }
+                }
+                break;
             }
-            return url;
         }
 
-        var csb = new NpgsqlConnectionStringBuilder
+        public static string GetConnectionString(IConfiguration? config)
         {
-            Host = Environment.GetEnvironmentVariable("PGHOST") ?? "localhost",
-            Port = int.TryParse(Environment.GetEnvironmentVariable("PGPORT"), out var p) ? p : 5432,
-            Database = Environment.GetEnvironmentVariable("PGDATABASE") ?? "opportunity_access",
-            Username = Environment.GetEnvironmentVariable("PGUSER") ?? "postgres",
-            Password = Environment.GetEnvironmentVariable("PGPASSWORD") ?? "",
-        };
-        return csb.ConnectionString;
-    }
+            string? url = Environment.GetEnvironmentVariable("DATABASE_URL");
+            if (string.IsNullOrWhiteSpace(url) && config != null)
+            {
+                url = config.GetConnectionString("Default");
+            }
 
-    public static NpgsqlConnection OpenConnection(IConfiguration? config = null)
-    {
-        var conn = new NpgsqlConnection(GetConnectionString(config));
-        conn.Open();
-        return conn;
-    }
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                if (url.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+                    url.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+                {
+                    Uri uri = new Uri(url);
+                    string[] userInfo = uri.UserInfo.Split(':', 2);
+                    NpgsqlConnectionStringBuilder builder = new NpgsqlConnectionStringBuilder();
+                    builder.Host = uri.Host;
+                    builder.Port = uri.Port > 0 ? uri.Port : 5432;
+                    builder.Database = uri.AbsolutePath.TrimStart('/');
+                    builder.Username = Uri.UnescapeDataString(userInfo[0]);
+                    builder.Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
+                    return builder.ConnectionString;
+                }
+                return url;
+            }
 
-    public static string FindSchemaPath()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(Directory.GetCurrentDirectory(), "schema.sql"),
-            Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "schema.sql")),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "schema.sql")),
-        };
-        foreach (var path in candidates)
-        {
-            if (File.Exists(path)) return path;
+            int port = 5432;
+            int.TryParse(Environment.GetEnvironmentVariable("PGPORT"), out port);
+            if (port <= 0)
+            {
+                port = 5432;
+            }
+
+            NpgsqlConnectionStringBuilder csb = new NpgsqlConnectionStringBuilder();
+            csb.Host = Environment.GetEnvironmentVariable("PGHOST") ?? "localhost";
+            csb.Port = port;
+            csb.Database = Environment.GetEnvironmentVariable("PGDATABASE") ?? "opportunity_access";
+            csb.Username = Environment.GetEnvironmentVariable("PGUSER") ?? "postgres";
+            csb.Password = Environment.GetEnvironmentVariable("PGPASSWORD") ?? "";
+            return csb.ConnectionString;
         }
-        throw new FileNotFoundException("Could not locate schema.sql.");
-    }
 
-    public static void InitDatabase(IConfiguration? config = null)
-    {
-        var schemaSql = File.ReadAllText(FindSchemaPath());
-        using var conn = OpenConnection(config);
-        using var tx = conn.BeginTransaction();
-        using var dropCmd = new NpgsqlCommand(
-            $"DROP TABLE IF EXISTS {string.Join(", ", AllTables)} CASCADE;", conn, tx);
-        dropCmd.ExecuteNonQuery();
-
-        using var createCmd = new NpgsqlCommand(schemaSql, conn, tx);
-        createCmd.ExecuteNonQuery();
-        tx.Commit();
-    }
-
-    public static NpgsqlCommand CreateCommand(NpgsqlConnection conn, string sql, NpgsqlTransaction? tx = null, params (string Name, object? Value)[] parameters)
-    {
-        var cmd = new NpgsqlCommand(sql, conn, tx);
-        foreach (var (name, val) in parameters)
+        public static NpgsqlConnection OpenConnection(IConfiguration? config)
         {
-            cmd.Parameters.AddWithValue(name, val ?? DBNull.Value);
+            NpgsqlConnection conn = new NpgsqlConnection(GetConnectionString(config));
+            conn.Open();
+            return conn;
         }
-        return cmd;
+
+        public static string FindSchemaPath()
+        {
+            string[] candidates = new string[]
+            {
+                Path.Combine(Directory.GetCurrentDirectory(), "schema.sql"),
+                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "schema.sql")),
+                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "schema.sql"))
+            };
+
+            foreach (string path in candidates)
+            {
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            throw new FileNotFoundException("Could not locate schema.sql.");
+        }
+
+        public static void InitDatabase(IConfiguration? config)
+        {
+            string schemaSql = File.ReadAllText(FindSchemaPath());
+            using (NpgsqlConnection conn = OpenConnection(config))
+            using (NpgsqlTransaction tx = conn.BeginTransaction())
+            {
+                string dropList = string.Join(", ", AllTables);
+                using (NpgsqlCommand dropCmd = new NpgsqlCommand("DROP TABLE IF EXISTS " + dropList + " CASCADE;", conn, tx))
+                {
+                    dropCmd.ExecuteNonQuery();
+                }
+
+                using (NpgsqlCommand createCmd = new NpgsqlCommand(schemaSql, conn, tx))
+                {
+                    createCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+
+        public static void AddParam(NpgsqlCommand cmd, string name, object? value)
+        {
+            cmd.Parameters.AddWithValue(name, value == null ? DBNull.Value : value);
+        }
+
+        public static DateOnly LocalToday()
+        {
+            return DateOnly.FromDateTime(DateTime.Now);
+        }
+
+        public static DateTime LocalNow()
+        {
+            return DateTime.Now;
+        }
     }
-
-    public static DateOnly LocalToday() => DateOnly.FromDateTime(DateTime.Now);
-
-    public static DateTime LocalNow() => DateTime.Now;
 }

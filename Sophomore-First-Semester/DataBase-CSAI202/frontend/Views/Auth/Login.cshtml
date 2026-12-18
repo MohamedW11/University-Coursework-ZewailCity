@@ -16,11 +16,15 @@
       <h1 class="headline-lg">Log in</h1>
     </header>
 
-    @if (TempData["FlashError"] is string err)
+    @{
+      string? err = TempData["FlashError"] as string;
+      string? info = TempData["FlashInfo"] as string;
+    }
+    @if (err != null)
     {
       <div class="flash-list" style="margin-bottom:0;"><div class="flash flash-error">@err</div></div>
     }
-    else if (TempData["FlashInfo"] is string info)
+    else if (info != null)
     {
       <div class="flash-list" style="margin-bottom:0;"><div class="flash flash-info">@info</div></div>
     }

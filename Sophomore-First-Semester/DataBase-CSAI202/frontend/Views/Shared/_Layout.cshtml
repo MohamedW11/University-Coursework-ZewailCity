@@ -2,7 +2,7 @@
     var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
     var isAuthenticated = User?.Identity?.IsAuthenticated ?? false;
     var username = User?.Identity?.Name ?? "";
-    var initials = username.Length >= 2 ? username[..2].ToUpperInvariant() : username.ToUpperInvariant();
+    var initials = username.Length >= 2 ? username.Substring(0, 2).ToUpperInvariant() : username.ToUpperInvariant();
     var hideHeader = (ViewData["HideHeader"] as bool?) ?? false;
     var hideFlashes = (ViewData["HideFlashes"] as bool?) ?? false;
     var mainClass = (ViewData["MainClass"] as string) ?? "container";
@@ -56,15 +56,18 @@
   <main class="@mainClass">
     @if (!hideFlashes)
     {
-      if (TempData["FlashError"] is string err)
+      string? err = TempData["FlashError"] as string;
+      string? ok = TempData["FlashSuccess"] as string;
+      string? info = TempData["FlashInfo"] as string;
+      if (err != null)
       {
         <div class="flash-list"><div class="flash flash-error">@err</div></div>
       }
-      else if (TempData["FlashSuccess"] is string ok)
+      else if (ok != null)
       {
         <div class="flash-list"><div class="flash flash-success">@ok</div></div>
       }
-      else if (TempData["FlashInfo"] is string info)
+      else if (info != null)
       {
         <div class="flash-list"><div class="flash flash-info">@info</div></div>
       }
