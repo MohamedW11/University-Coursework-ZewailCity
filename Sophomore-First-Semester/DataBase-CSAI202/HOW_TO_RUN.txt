@@ -1,16 +1,29 @@
 How to Run
+==========
 
-1. Install .NET 8 SDK and ensure PostgreSQL is running.
+Prerequisites:
+- .NET 8 SDK
+- PostgreSQL running locally
 
-2. Create a PostgreSQL database named "opportunity_access" and set your connection in a .env file (or DATABASE_URL env var):
-   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/opportunity_access
+Step 1: Create the PostgreSQL database
+  createdb -U postgres opportunity_access
+  (Or in psql: CREATE DATABASE opportunity_access;)
 
-3. From the backend/ folder, create tables and seed data:
-   cd backend
-   dotnet run -- --seed
+Step 2: Configure the connection in a .env file in the project root
+  DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/opportunity_access
 
-4. Start the app and open the local URL shown in the terminal (e.g. http://localhost:5000):
-   dotnet run
+Step 3: Go to the backend folder, create all tables, and seed demo data
+  cd backend
+  dotnet run -- --seed
+
+Step 4: Start the web server
+  dotnet run
+  Open the URL shown in the terminal (e.g. http://localhost:5000).
+
+Windows PowerShell (if "dotnet" uses a path without the .NET 8 SDK):
+  cd backend
+  & "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" run -- --seed
+  & "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" run
 
 Demo Logins:
 - Super Admin:       admin / Admin123!
