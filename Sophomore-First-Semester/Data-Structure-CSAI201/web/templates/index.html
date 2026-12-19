@@ -1,0 +1,865 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>University IT Support Management System</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#006782',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DFF4FF',
+        'light-on-primary-container': '#004D62',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F1F5F9',
+        'light-on-secondary-container': '#1E293B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-surface-container-high': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#CBD5E1',
+        'light-outline-variant': '#E2E8F0',
+        'light-success': '#15803D',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#DCFCE7',
+        'light-on-success-container': '#166534',
+        'light-warning': '#C2410C',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFEDD5',
+        'light-on-warning-container': '#9A3412',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Google Sans"', '"Inter"', 'sans-serif'],
+        'headline': ['"Google Sans"', '"Inter"', 'sans-serif'],
+        'title': ['"Google Sans"', '"Inter"', 'sans-serif'],
+        'body': ['"Google Sans"', '"Inter"', 'sans-serif'],
+        'label': ['"Google Sans"', '"Inter"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- ===================================================================== -->
+  <!-- STATE 1: SIMULATION SETUP (INITIAL VIEW)                              -->
+  <!-- ===================================================================== -->
+  <div id="setup-view" class="min-h-[1024px] flex flex-col items-center justify-center px-gutter-md py-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <main class="w-full max-w-2xl flex flex-col gap-gutter-xl">
+
+      <!-- Application Title -->
+      <header class="flex flex-col items-center text-center gap-gutter-md">
+        <img src="/static/zewail_logo.png" alt="Zewail City Logo" class="h-16 w-auto object-contain">
+        <h1 class="font-headline text-display-lg-mobile md:text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">
+          University IT Support Management System
+        </h1>
+      </header>
+
+      <!-- Setup Panel -->
+      <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg md:p-gutter-xl shadow-sm flex flex-col gap-gutter-xl">
+
+        <!-- Step 1: Select Simulation Mode -->
+        <section aria-labelledby="step-mode-heading" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="step-mode-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+              Step 1: Select Simulation Mode
+            </h2>
+            <div class="flex items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">
+              <span><kbd class="rounded-sm border border-light-outline bg-light-surface-container-low px-gutter-xs py-gutter-xs text-light-on-surface">I</kbd> Interactive</span>
+              <span><kbd class="rounded-sm border border-light-outline bg-light-surface-container-low px-gutter-xs py-gutter-xs text-light-on-surface">S</kbd> Silent</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg items-stretch">
+            <!-- Interactive (I) -->
+            <button id="mode-interactive" type="button" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-pressed="true" class="h-full text-left rounded-lg border-2 border-light-primary bg-light-primary-container p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Interactive (I)</span>
+                <svg class="h-4 w-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                  <polygon points="10 8 15 10.5 10 13 10 8"></polygon>
+                </svg>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                Run the simulation minute by minute, allowing the user to observe each step.
+              </p>
+            </button>
+
+            <!-- Silent (S) -->
+            <button id="mode-silent" type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" aria-pressed="false" class="h-full text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md transition-colors duration-state-change ease-state-change hover:border-light-outline hover:bg-light-surface-container-low flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Silent (S)</span>
+                <svg class="h-4 w-4 text-light-on-surface-variant shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="13 19 22 12 13 5 13 19"></polygon>
+                  <polygon points="2 19 11 12 2 5 2 19"></polygon>
+                </svg>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                Run the simulation automatically until completion.
+              </p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Step 2: Upload Input File -->
+        <section aria-labelledby="step-input-heading" class="flex flex-col gap-gutter-md">
+          <h2 id="step-input-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+            Step 2: Upload Input File
+          </h2>
+
+          <input id="file-input" type="file" accept=".txt" class="sr-only">
+
+          <div id="dropzone" class="rounded-lg border-2 border-dashed border-light-outline bg-light-surface p-gutter-lg flex flex-col items-center text-center gap-gutter-sm transition-colors duration-state-change">
+            <svg class="h-6 w-6 text-light-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <p class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">
+              Drag and drop input file (.txt)
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+              <button id="browse-btn" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-xs rounded border border-light-outline bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface shadow-sm hover:bg-light-surface-container-low">
+                <span data-design-text-token="label-md">Browse Files</span>
+              </button>
+              <button id="sample-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface">
+                <span>Load Sample Input</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="file-selected" hidden class="rounded-lg border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <svg class="h-4 w-4 shrink-0 text-light-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span id="selected-filename" class="font-mono text-mono-md text-light-on-surface truncate">input.txt</span>
+            </div>
+            <button id="remove-file-btn" type="button" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-error">
+              Remove
+            </button>
+          </div>
+        </section>
+
+        <!-- Step 3: Output File -->
+        <section aria-labelledby="step-output-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="step-output-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+            Step 3: Output File
+          </h2>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="sr-only">Output Filename</span>
+            <input id="output-filename" type="text" value="output.txt" placeholder="output.txt" class="w-full rounded border border-light-outline bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary">
+          </label>
+        </section>
+
+        <!-- Validation / Execution Error Banner -->
+        <div id="setup-error" hidden class="rounded-lg border border-light-error bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container"></div>
+
+        <!-- Start Simulation Button -->
+        <div class="pt-gutter-md border-t border-light-outline-variant flex justify-end">
+          <button id="start-btn" type="button" disabled data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full sm:w-auto inline-flex items-center justify-center gap-gutter-sm rounded bg-light-primary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-primary shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none">
+            <span data-design-text-token="label-lg">Start Simulation</span>
+          </button>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- STATE 2: LIVE SIMULATION DASHBOARD (SAME PAGE, HIDDEN UNTIL START)    -->
+  <!-- ===================================================================== -->
+  <div id="dashboard-view" hidden class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- A. Simulation Header -->
+    <header class="sticky top-0 z-20 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-sm">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <img src="/static/zewail_logo.png" alt="Zewail City Logo" class="h-9 w-auto shrink-0 object-contain">
+          <h1 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+            University IT Support Management System
+          </h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm min-w-0">
+          <span class="inline-flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-xs font-mono text-mono-md text-light-on-surface tabular-nums">
+            Minute <strong id="header-minute">0</strong>
+          </span>
+          <span id="header-status-badge" class="inline-flex items-center gap-gutter-xs rounded-full bg-light-primary-container px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-primary-container">
+            <span id="header-status-dot" class="h-1.5 w-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+            <span id="header-status-text">Paused</span>
+          </span>
+          <span id="header-mode-badge" class="inline-flex items-center rounded-full bg-light-surface-container-low px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">
+            Interactive
+          </span>
+          <button id="back-to-setup-btn" type="button" class="inline-flex items-center rounded border border-light-outline bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low">
+            Setup
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dashboard Body -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- B. Simulation Controls (Interactive) OR Silent Progress Indicator -->
+      <section id="interactive-controls" aria-label="Simulation controls" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <button id="btn-next-minute" type="button" class="inline-flex items-center gap-gutter-xs rounded bg-light-primary px-gutter-md py-gutter-sm font-label text-label-md text-light-on-primary shadow-sm hover:bg-light-on-primary-container transition-colors duration-state-change">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+            <span>Next Minute</span>
+          </button>
+          <button id="btn-run" type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+            <span>Run</span>
+          </button>
+          <button id="btn-pause" type="button" disabled class="inline-flex items-center gap-gutter-xs rounded border border-light-outline bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40 disabled:pointer-events-none transition-colors duration-state-change">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            <span>Pause</span>
+          </button>
+          <button id="btn-finish" type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"></polygon><polygon points="2 19 11 12 2 5 2 19"></polygon></svg>
+            <span>Finish</span>
+          </button>
+        </div>
+        <span id="output-target-label" class="font-mono text-mono-sm text-light-on-surface-variant">Output: output.txt</span>
+      </section>
+
+      <!-- Silent Mode Progress Banner -->
+      <section id="silent-progress-bar" hidden aria-label="Silent simulation progress" class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-md shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm flex-1 min-w-0">
+          <span id="silent-progress-label" class="font-label text-label-md text-light-on-surface shrink-0">Simulation is running...</span>
+          <div class="h-2 flex-1 max-w-md rounded-full bg-light-surface-container-low overflow-hidden">
+            <div id="silent-progress-fill" class="h-full w-0 rounded-full bg-light-primary transition-all duration-state-change"></div>
+          </div>
+        </div>
+        <span id="silent-output-label" class="font-mono text-mono-sm text-light-on-surface-variant">Output: output.txt</span>
+      </section>
+
+      <!-- C. Overview Cards (6 compact cards) -->
+      <section aria-label="Overview metrics" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-gutter-lg items-stretch">
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">Total Tickets</span>
+            <svg class="h-4 w-4 text-light-on-surface-variant shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path></svg>
+          </div>
+          <p id="kpi-total" class="font-headline text-headline-lg text-light-on-surface tabular-nums">0</p>
+        </article>
+
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">Waiting Tickets</span>
+            <svg class="h-4 w-4 text-light-warning shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <p id="kpi-waiting" class="font-headline text-headline-lg text-light-warning tabular-nums">0</p>
+        </article>
+
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">In Progress</span>
+            <svg class="h-4 w-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+          </div>
+          <p id="kpi-progress" class="font-headline text-headline-lg text-light-primary tabular-nums">0</p>
+        </article>
+
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">Completed</span>
+            <svg class="h-4 w-4 text-light-success shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          </div>
+          <p id="kpi-completed" class="font-headline text-headline-lg text-light-success tabular-nums">0</p>
+        </article>
+
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">Cancelled</span>
+            <svg class="h-4 w-4 text-light-error shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+          </div>
+          <p id="kpi-cancelled" class="font-headline text-headline-lg text-light-error tabular-nums">0</p>
+        </article>
+
+        <article class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant">Available Technicians</span>
+            <svg class="h-4 w-4 text-light-success shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>
+          </div>
+          <p id="kpi-avail-techs" class="font-headline text-headline-lg text-light-success tabular-nums">0</p>
+        </article>
+      </section>
+
+      <!-- D. Ticket Queues (3 side-by-side panels) -->
+      <section aria-label="Ticket queues" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+        <!-- Urgent Requests (UR) -->
+        <div class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="h-2 w-2 rounded-full bg-light-warning" aria-hidden="true"></span>
+              <h2 class="font-title text-title-md text-light-on-surface">Urgent Requests (UR)</h2>
+            </div>
+            <span id="ur-count" class="rounded-full bg-light-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-warning-container tabular-nums">0</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ticket ID</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Priority</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Arrival Time</th>
+                </tr>
+              </thead>
+              <tbody id="ur-tbody" class="divide-y divide-light-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Specialist Requests (SR) -->
+        <div class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="h-2 w-2 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <h2 class="font-title text-title-md text-light-on-surface">Specialist Requests (SR)</h2>
+            </div>
+            <span id="sr-count" class="rounded-full bg-light-primary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-primary-container tabular-nums">0</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ticket ID</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Arrival Time</th>
+                </tr>
+              </thead>
+              <tbody id="sr-tbody" class="divide-y divide-light-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Normal Requests (NR) -->
+        <div class="h-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="h-2 w-2 rounded-full bg-light-secondary" aria-hidden="true"></span>
+              <h2 class="font-title text-title-md text-light-on-surface">Normal Requests (NR)</h2>
+            </div>
+            <span id="nr-count" class="rounded-full bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant tabular-nums">0</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ticket ID</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Arrival Time</th>
+                </tr>
+              </thead>
+              <tbody id="nr-tbody" class="divide-y divide-light-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- E. Technician Status + F. Recent Simulation Events -->
+      <section class="grid grid-cols-1 xl:grid-cols-3 gap-gutter-lg items-stretch">
+
+        <!-- E. Technician Status (2 cols) -->
+        <div class="xl:col-span-2 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h2 class="font-title text-title-md text-light-on-surface">Technician Status</h2>
+          </div>
+
+          <!-- Available Technicians -->
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant bg-light-surface flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Available Technicians</span>
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <div class="flex flex-wrap items-center gap-gutter-xs">
+                <span class="font-body text-body-sm text-light-on-surface-variant">General Technicians (GT):</span>
+                <div id="avail-gt-list" class="flex flex-wrap items-center gap-gutter-xs"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-gutter-xs">
+                <span class="font-body text-body-sm text-light-on-surface-variant">Specialist Technicians (ST):</span>
+                <div id="avail-st-list" class="flex flex-wrap items-center gap-gutter-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Busy Technicians Table -->
+          <div class="overflow-x-auto flex-1">
+            <div class="px-gutter-md py-gutter-xs border-b border-light-outline-variant bg-light-surface-container-lowest">
+              <span class="font-label text-label-sm text-light-on-surface-variant">Busy Technicians</span>
+            </div>
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Technician ID</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Type (GT / ST)</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Assigned Ticket ID</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Service Start Time</th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Expected Finish Time</th>
+                </tr>
+              </thead>
+              <tbody id="busy-tech-tbody" class="divide-y divide-light-outline-variant"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- F. Recent Simulation Events (1 col) -->
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant">
+            <h2 class="font-title text-title-md text-light-on-surface">Recent Simulation Events</h2>
+          </div>
+          <ul id="events-log" class="divide-y divide-light-outline-variant max-h-72 overflow-y-auto flex-1"></ul>
+        </div>
+
+      </section>
+
+      <!-- G. Completed and Cancelled Tickets -->
+      <section aria-label="Completed and cancelled tickets" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+
+        <!-- Completed Tickets (2 cols) -->
+        <div class="lg:col-span-2 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col overflow-x-auto">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between">
+            <h2 class="font-title text-title-md text-light-on-surface">Completed Tickets</h2>
+            <span id="completed-count" class="rounded-full bg-light-success-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-success-container tabular-nums">0</span>
+          </div>
+          <table class="w-full border-collapse text-left">
+            <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <tr>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ticket ID</th>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Technician ID</th>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Arrival Time</th>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Start Time</th>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Finish Time</th>
+              </tr>
+            </thead>
+            <tbody id="completed-tbody" class="divide-y divide-light-outline-variant"></tbody>
+          </table>
+        </div>
+
+        <!-- Cancelled Tickets (1 col) -->
+        <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-sm flex flex-col overflow-x-auto">
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between">
+            <h2 class="font-title text-title-md text-light-on-surface">Cancelled Tickets</h2>
+            <span id="cancelled-count" class="rounded-full bg-light-error-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-error-container tabular-nums">0</span>
+          </div>
+          <table class="w-full border-collapse text-left">
+            <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <tr>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Ticket ID</th>
+                <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Cancellation Time</th>
+              </tr>
+            </thead>
+            <tbody id="cancelled-tbody" class="divide-y divide-light-outline-variant"></tbody>
+          </table>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // --- Setup State Controls ---
+      let selectedMode = 'interactive';
+      let hasValidFile = false;
+      let selectedFileName = '';
+      let selectedFileObj = null;
+
+      const setupView = document.getElementById('setup-view');
+      const dashboardView = document.getElementById('dashboard-view');
+      const btnInteractive = document.getElementById('mode-interactive');
+      const btnSilent = document.getElementById('mode-silent');
+      const fileInput = document.getElementById('file-input');
+      const dropzone = document.getElementById('dropzone');
+      const fileSelected = document.getElementById('file-selected');
+      const selectedFilenameEl = document.getElementById('selected-filename');
+      const browseBtn = document.getElementById('browse-btn');
+      const sampleBtn = document.getElementById('sample-btn');
+      const removeFileBtn = document.getElementById('remove-file-btn');
+      const outputFilenameInput = document.getElementById('output-filename');
+      const setupErrorEl = document.getElementById('setup-error');
+      const startBtn = document.getElementById('start-btn');
+      const startBtnLabel = startBtn.querySelector('span');
+
+      function showSetupError(msg) {
+        setupErrorEl.textContent = msg;
+        setupErrorEl.hidden = false;
+      }
+
+      function clearSetupError() {
+        setupErrorEl.hidden = true;
+        setupErrorEl.textContent = '';
+      }
+
+      function updateModeUI() {
+        const isInt = selectedMode === 'interactive';
+        btnInteractive.setAttribute('aria-pressed', String(isInt));
+        btnSilent.setAttribute('aria-pressed', String(!isInt));
+        btnInteractive.className = isInt
+          ? 'h-full text-left rounded-lg border-2 border-light-primary bg-light-primary-container p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary'
+          : 'h-full text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md transition-colors duration-state-change ease-state-change hover:border-light-outline hover:bg-light-surface-container-low flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary';
+        btnSilent.className = !isInt
+          ? 'h-full text-left rounded-lg border-2 border-light-primary bg-light-primary-container p-gutter-md transition-colors duration-state-change ease-state-change flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary'
+          : 'h-full text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md transition-colors duration-state-change ease-state-change hover:border-light-outline hover:bg-light-surface-container-low flex flex-col gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary';
+      }
+
+      function setFile(fileObj) {
+        clearSetupError();
+        hasValidFile = true;
+        selectedFileObj = fileObj;
+        selectedFileName = fileObj.name;
+        selectedFilenameEl.textContent = fileObj.name;
+        dropzone.hidden = true;
+        fileSelected.hidden = false;
+        startBtn.disabled = false;
+      }
+
+      function clearFile() {
+        clearSetupError();
+        hasValidFile = false;
+        selectedFileObj = null;
+        selectedFileName = '';
+        fileInput.value = '';
+        fileSelected.hidden = true;
+        dropzone.hidden = false;
+        startBtn.disabled = true;
+      }
+
+      btnInteractive.addEventListener('click', () => { selectedMode = 'interactive'; updateModeUI(); });
+      btnSilent.addEventListener('click', () => { selectedMode = 'silent'; updateModeUI(); });
+      document.addEventListener('keydown', (e) => {
+        if (!setupView.hidden && document.activeElement.tagName !== 'INPUT') {
+          if (e.key === 'i' || e.key === 'I') { selectedMode = 'interactive'; updateModeUI(); }
+          if (e.key === 's' || e.key === 'S') { selectedMode = 'silent'; updateModeUI(); }
+        }
+      });
+
+      browseBtn.addEventListener('click', () => fileInput.click());
+      sampleBtn.addEventListener('click', async () => {
+        clearSetupError();
+        try {
+          const resp = await fetch('/sample');
+          if (!resp.ok) throw new Error('Unable to load sample input.');
+          const text = await resp.text();
+          const sampleFile = new File([text], 'test1_official_sample.txt', { type: 'text/plain' });
+          setFile(sampleFile);
+        } catch (err) {
+          showSetupError('Unable to load the sample input file from the backend.');
+        }
+      });
+      removeFileBtn.addEventListener('click', clearFile);
+      fileInput.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f && f.name.toLowerCase().endsWith('.txt')) {
+          setFile(f);
+        } else if (f) {
+          showSetupError('Please select a valid .txt input file.');
+        }
+      });
+      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-light-primary', 'bg-light-primary-container'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-light-primary', 'bg-light-primary-container'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-light-primary', 'bg-light-primary-container');
+        const f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f && f.name.toLowerCase().endsWith('.txt')) {
+          setFile(f);
+        } else if (f) {
+          showSetupError('Please drop a valid .txt input file.');
+        }
+      });
+
+      // --- Real C++ Simulation Playback State ---
+      let simData = null;
+      let minuteIndex = 0;
+      let simStatus = 'Paused';
+      let runTimer = null;
+
+      function clearTimers() {
+        if (runTimer) {
+          clearInterval(runTimer);
+          runTimer = null;
+        }
+      }
+
+      function stepMinute() {
+        if (!simData || !simData.minutes || simData.minutes.length === 0) return;
+        if (minuteIndex < simData.minutes.length - 1) {
+          minuteIndex += 1;
+        }
+        if (minuteIndex >= simData.minutes.length - 1) {
+          simStatus = 'Completed';
+          clearTimers();
+        }
+      }
+
+      // --- Render Dashboard ---
+      const headerMinute = document.getElementById('header-minute');
+      const headerStatusBadge = document.getElementById('header-status-badge');
+      const headerStatusDot = document.getElementById('header-status-dot');
+      const headerStatusText = document.getElementById('header-status-text');
+      const headerModeBadge = document.getElementById('header-mode-badge');
+
+      const interactiveControls = document.getElementById('interactive-controls');
+      const silentProgressBar = document.getElementById('silent-progress-bar');
+      const silentProgressLabel = document.getElementById('silent-progress-label');
+      const silentProgressFill = document.getElementById('silent-progress-fill');
+
+      const btnNext = document.getElementById('btn-next-minute');
+      const btnRun = document.getElementById('btn-run');
+      const btnPause = document.getElementById('btn-pause');
+      const btnFinish = document.getElementById('btn-finish');
+
+      function renderDashboard() {
+        if (!simData || !simData.minutes || simData.minutes.length === 0) return;
+        const snap = simData.minutes[minuteIndex];
+        const isInteractive = simData.mode === 'I';
+
+        headerMinute.textContent = String(snap.minute);
+        headerModeBadge.textContent = isInteractive ? 'Interactive' : 'Silent';
+        document.getElementById('output-target-label').textContent = 'Output: ' + simData.output_filename;
+        document.getElementById('silent-output-label').textContent = 'Output: ' + simData.output_filename;
+
+        if (simStatus === 'Completed') {
+          headerStatusText.textContent = 'Simulation Completed';
+          headerStatusBadge.className = 'inline-flex items-center gap-gutter-xs rounded-full bg-light-success-container px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-success-container';
+          headerStatusDot.className = 'h-1.5 w-1.5 rounded-full bg-light-success';
+        } else if (simStatus === 'Running') {
+          headerStatusText.textContent = 'Running';
+          headerStatusBadge.className = 'inline-flex items-center gap-gutter-xs rounded-full bg-light-primary-container px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-primary-container';
+          headerStatusDot.className = 'h-1.5 w-1.5 rounded-full bg-light-primary';
+        } else {
+          headerStatusText.textContent = 'Paused';
+          headerStatusBadge.className = 'inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container-low px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant';
+          headerStatusDot.className = 'h-1.5 w-1.5 rounded-full bg-light-secondary';
+        }
+
+        // Controls visibility
+        if (isInteractive) {
+          interactiveControls.hidden = false;
+          silentProgressBar.hidden = true;
+          const completed = simStatus === 'Completed';
+          const running = simStatus === 'Running';
+          btnNext.disabled = completed || running;
+          btnRun.disabled = completed || running;
+          btnPause.disabled = completed || !running;
+          btnFinish.disabled = completed;
+        } else {
+          interactiveControls.hidden = true;
+          silentProgressBar.hidden = false;
+          silentProgressFill.style.width = '100%';
+          silentProgressLabel.textContent = 'Simulation Completed';
+        }
+
+        // KPIs
+        document.getElementById('kpi-total').textContent = String(snap.kpi.total);
+        document.getElementById('kpi-waiting').textContent = String(snap.kpi.waiting);
+        document.getElementById('kpi-progress').textContent = String(snap.kpi.progress);
+        document.getElementById('kpi-completed').textContent = String(snap.kpi.completed);
+        document.getElementById('kpi-cancelled').textContent = String(snap.kpi.cancelled);
+        document.getElementById('kpi-avail-techs').textContent = String(snap.kpi.availTechs);
+
+        // Queues
+        document.getElementById('ur-count').textContent = String(snap.ur_queue.length);
+        document.getElementById('sr-count').textContent = String(snap.sr_queue.length);
+        document.getElementById('nr-count').textContent = String(snap.nr_queue.length);
+
+        const urBody = document.getElementById('ur-tbody');
+        urBody.innerHTML = snap.ur_queue.length
+          ? snap.ur_queue.map((t) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">#${t.id}</td><td class="px-gutter-md py-gutter-xs"><span class="rounded-full bg-light-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-warning-container">P${t.priority}</span></td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${t.arrival}</td></tr>`).join('')
+          : '<tr><td colspan="3" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Queue empty</td></tr>';
+
+        const srBody = document.getElementById('sr-tbody');
+        srBody.innerHTML = snap.sr_queue.length
+          ? snap.sr_queue.map((t) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">#${t.id}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${t.arrival}</td></tr>`).join('')
+          : '<tr><td colspan="2" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Queue empty</td></tr>';
+
+        const nrBody = document.getElementById('nr-tbody');
+        nrBody.innerHTML = snap.nr_queue.length
+          ? snap.nr_queue.map((t) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">#${t.id}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${t.arrival}</td></tr>`).join('')
+          : '<tr><td colspan="2" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Queue empty</td></tr>';
+
+        // Technicians
+        document.getElementById('avail-gt-list').innerHTML = snap.avail_gt.length
+          ? snap.avail_gt.map((tid) => `<span class="rounded bg-light-success-container px-gutter-sm py-gutter-xs font-mono text-mono-sm text-light-on-success-container">T-${tid}</span>`).join('')
+          : '<span class="font-body text-body-sm text-light-on-surface-variant">None</span>';
+        document.getElementById('avail-st-list').innerHTML = snap.avail_st.length
+          ? snap.avail_st.map((tid) => `<span class="rounded bg-light-success-container px-gutter-sm py-gutter-xs font-mono text-mono-sm text-light-on-success-container">T-${tid}</span>`).join('')
+          : '<span class="font-body text-body-sm text-light-on-surface-variant">None</span>';
+
+        document.getElementById('busy-tech-tbody').innerHTML = snap.busy_techs.length
+          ? snap.busy_techs.map((t) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">T-${t.id}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">${t.type}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-primary">#${t.ticketId}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${t.startTime}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${t.finishTime}</td></tr>`).join('')
+          : '<tr><td colspan="5" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">No busy technicians</td></tr>';
+
+        // Events
+        const eventsLog = document.getElementById('events-log');
+        eventsLog.innerHTML = snap.events.length
+          ? snap.events.map((ev) => {
+              const dotClass = ev.kind === 'success' ? 'bg-light-success' : ev.kind === 'error' ? 'bg-light-error' : 'bg-light-primary';
+              return `<li class="px-gutter-md py-gutter-xs flex items-center gap-gutter-sm"><span class="h-2 w-2 shrink-0 rounded-full ${dotClass}" aria-hidden="true"></span><span class="font-body text-body-sm text-light-on-surface"><strong class="font-mono text-mono-sm">Minute ${ev.minute}:</strong> ${ev.text}</span></li>`;
+            }).join('')
+          : '<li class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Simulation initialized at Minute 0. Click Next Minute to advance.</li>';
+
+        // Completed & Cancelled Tables
+        document.getElementById('completed-count').textContent = String(snap.completed.length);
+        document.getElementById('cancelled-count').textContent = String(snap.cancelled_count);
+
+        document.getElementById('completed-tbody').innerHTML = snap.completed.length
+          ? snap.completed.map((c) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">#${c.id}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">T-${c.techId}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${c.arrival}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">Min ${c.start}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-success">Min ${c.finish}</td></tr>`).join('')
+          : '<tr><td colspan="5" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">No completed tickets yet</td></tr>';
+
+        let cancelledHtml = '<tr><td colspan="2" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">No cancelled tickets</td></tr>';
+        if (snap.cancelled.length > 0) {
+          cancelledHtml = snap.cancelled.map((c) => `<tr><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-on-surface">#${c.id}</td><td class="px-gutter-md py-gutter-xs font-mono text-mono-sm text-light-error">Min ${c.time}</td></tr>`).join('');
+        } else if (snap.cancelled_count > 0) {
+          cancelledHtml = `<tr><td colspan="2" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">${snap.cancelled_count} cancelled (Silent summary)</td></tr>`;
+        }
+        document.getElementById('cancelled-tbody').innerHTML = cancelledHtml;
+      }
+
+      // --- Transitions & Dashboard Event Listeners ---
+      startBtn.addEventListener('click', async () => {
+        if (!hasValidFile || !selectedFileObj) return;
+        clearSetupError();
+        clearTimers();
+
+        const formData = new FormData();
+        formData.append('file', selectedFileObj);
+        formData.append('mode', selectedMode === 'interactive' ? 'I' : 'S');
+        formData.append('output_filename', (outputFilenameInput.value || 'output.txt').trim());
+
+        startBtn.disabled = true;
+        startBtnLabel.textContent = 'Running Simulation...';
+
+        try {
+          const resp = await fetch('/run', { method: 'POST', body: formData });
+          const payload = await resp.json();
+          if (!resp.ok) {
+            showSetupError(payload.detail || 'Simulation failed.');
+            return;
+          }
+
+          simData = payload;
+          minuteIndex = 0;
+
+          if (simData.mode === 'I') {
+            simStatus = simData.minutes.length <= 1 ? 'Completed' : 'Paused';
+          } else {
+            simStatus = 'Completed';
+          }
+
+          setupView.hidden = true;
+          dashboardView.hidden = false;
+          renderDashboard();
+        } catch (err) {
+          showSetupError('Network error while connecting to the FastAPI backend.');
+        } finally {
+          startBtnLabel.textContent = 'Start Simulation';
+          startBtn.disabled = !hasValidFile;
+        }
+      });
+
+      document.getElementById('back-to-setup-btn').addEventListener('click', () => {
+        clearTimers();
+        dashboardView.hidden = true;
+        setupView.hidden = false;
+      });
+
+      btnNext.addEventListener('click', () => {
+        stepMinute();
+        renderDashboard();
+      });
+
+      btnRun.addEventListener('click', () => {
+        if (!simData || simStatus === 'Completed' || runTimer) return;
+        simStatus = 'Running';
+        renderDashboard();
+        runTimer = setInterval(() => {
+          stepMinute();
+          renderDashboard();
+        }, 800);
+      });
+
+      btnPause.addEventListener('click', () => {
+        clearTimers();
+        if (simStatus !== 'Completed') simStatus = 'Paused';
+        renderDashboard();
+      });
+
+      btnFinish.addEventListener('click', () => {
+        if (!simData || !simData.minutes || simData.minutes.length === 0) return;
+        clearTimers();
+        minuteIndex = simData.minutes.length - 1;
+        simStatus = 'Completed';
+        renderDashboard();
+      });
+    })();
+  </script>
+
+
+</body></html>
