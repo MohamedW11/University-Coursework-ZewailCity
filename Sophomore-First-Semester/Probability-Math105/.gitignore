@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+~$*.xlsx
+*.tmp
+.vscode/
+.idea/
+pharaoh-cli-data.csv
